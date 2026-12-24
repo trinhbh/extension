@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "Tiện ích ob CSKH VNPT Nghệ An",
+  "version": "1.0.0",
+  "update_url": "https://raw.githubusercontent.com/trinhbh/extension/main/updates.xml",
+  "description": "Tiện ích hỗ trợ thu thập dữ liệu trên OneBSS và đóng gói gửi PAN sang vnptnghean.com.vn",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "https://onebss.vnpt.vn/*",
+    "*://outbound-auto.vnpt.vn/*",
+    "*://*.vnptnghean.com.vn/*",
+    "*://vnptnghean.com.vn/*",
+    "https://raw.githubusercontent.com/*",
+    "https://drive.google.com/*",
+    "https://docs.google.com/*",
+    "https://*.googleusercontent.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "default_danhmuc.js",
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "inject.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Cấu hình & Đăng nhập PAN"
+  }
+}
+

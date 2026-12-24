@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cấu hình & Đăng nhập PAN VNPT</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <!-- Header -->
+    <header class="popup-header">
+      <div class="header-brand">
+        <div class="header-brand-info">
+          <svg class="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <div>
+            <h1 class="header-title">Tiện ích ob CSKH VNPT Nghệ An <span class="version-tag" id="header-version">v1.0.0</span></h1>
+            <p class="header-subtitle">Bảo mật & Quản lý phiên làm việc</p>
+          </div>
+        </div>
+        <div class="header-toggle-wrapper" title="Bật/Tắt hiển thị icon nổi trên OneBSS">
+          <span class="toggle-label" id="lbl-toggle-status">Bật</span>
+          <label class="switch">
+            <input type="checkbox" id="chk-widget-enabled" checked>
+            <span class="slider round"></span>
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="popup-tabs">
+      <button class="tab-btn active" data-tab="tab-login" id="btn-tab-login">Đăng nhập</button>
+      <button class="tab-btn" data-tab="tab-manual" id="btn-tab-manual">Token & API</button>
+      <button class="tab-btn" data-tab="tab-templates" id="btn-tab-templates">Mẫu nội dung</button>
+    </nav>
+
+    <!-- Trạng thái xác thực hiện tại -->
+    <div class="auth-status-card" id="auth-status-box">
+      <div class="status-indicator">
+        <span class="status-dot dot-inactive" id="status-dot"></span>
+        <span class="status-text" id="status-text">Chưa đăng nhập</span>
+      </div>
+      <div class="status-token-masked" id="status-token-masked" style="display: none;">
+        <span>Token: <strong id="lbl-masked-token">••••••••</strong></span>
+        <button class="btn-text-danger" id="btn-logout" title="Xóa Token an toàn">Đăng xuất</button>
+      </div>
+    </div>
+
+    <!-- Banner Cảnh Báo Bản Mới -->
+    <div class="update-banner" id="update-banner" style="display: none;">
+      <div class="update-banner-header">
+        <span class="update-banner-title">🔔 Đã có bản mới: <strong id="lbl-new-version">v1.1.0</strong></span>
+        <button class="btn-update-pill" id="btn-popup-update">Cập nhật ngay</button>
+      </div>
+      <p class="update-changelog" id="lbl-update-changelog"></p>
+    </div>
+
+    <!-- Alert thông báo -->
+    <div class="alert-box" id="alert-box" style="display: none;"></div>
+
+    <!-- Tab 1: Đăng nhập OTP -->
+    <section class="tab-content active" id="tab-login">
+      <!-- Bước 1: User & Password -->
+      <div id="step-credentials">
+        <div class="form-group">
+          <label class="form-label" for="login-username">Tên đăng nhập / Mã nhân viên:</label>
+          <input type="text" class="form-control" id="login-username" placeholder="Ví dụ: CTV092714">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="login-password">Mật khẩu:</label>
+          <input type="password" class="form-control" id="login-password" placeholder="••••••••">
+        </div>
+
+        <button class="btn btn-primary" id="btn-request-otp">
+          <span id="txt-request-otp">Nhận mã xác thực OTP</span>
+        </button>
+      </div>
+
+      <!-- Bước 2: Nhập OTP (Ẩn cho đến khi có OTP) -->
+      <div id="step-otp" style="display: none;">
+        <div class="otp-notice">
+          <p>Mã OTP đã được gửi đến số điện thoại đăng ký.</p>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="login-otp">Nhập mã OTP (6 số):</label>
+          <input type="text" class="form-control otp-input" id="login-otp" maxlength="8" placeholder="123456">
+        </div>
+
+        <div class="button-group">
+          <button class="btn btn-secondary" id="btn-back-step1">Quay lại</button>
+          <button class="btn btn-primary" id="btn-verify-otp">
+            <span id="txt-verify-otp">Xác nhận & Cấp Token</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Nhập Token thủ công & Cấu hình API -->
+    <section class="tab-content" id="tab-manual">
+      <div class="form-group">
+        <label class="form-label" for="manual-api-url">Đường dẫn API gửi PAN:</label>
+        <input type="text" class="form-control" id="manual-api-url" value="https://csht.vnptnghean.com.vn/api/qlcv/phieugiaovieccaptinhpbhonline">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="manual-update-url">URL kiểm tra phiên bản mới:</label>
+        <input type="text" class="form-control" id="manual-update-url" value="https://raw.githubusercontent.com/trinhbh/extension/main/version.json">
+        <p class="form-hint">Đường dẫn file version.json trên GitHub hoặc Google Drive.</p>
+      </div>
+
+      <div class="form-group" style="margin-top: 12px; border-top: 1px dashed #cbd5e1; padding-top: 12px;">
+        <label class="form-label" for="manual-cskh-url">
+          <span>🌐 Địa chỉ Web CSKH Outbound:</span>
+        </label>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" class="form-control" id="manual-cskh-url" value="http://localhost:8000" placeholder="http://localhost:8000">
+          <button type="button" class="btn btn-secondary" id="btn-save-cskh-url" style="white-space: nowrap; padding: 6px 12px; font-weight: 600;">Lưu</button>
+        </div>
+        <p class="form-hint">Địa chỉ trang CSKH để mở Pop-up khảo sát khi nhấn số máy trên AutoCall.</p>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="manual-token">
+          <span>Bearer Token thủ công:</span>
+          <span class="security-badge">Được bảo vệ trong local</span>
+        </label>
+        <div class="input-password-wrapper">
+          <input type="password" class="form-control" id="manual-token" placeholder="Dán Bearer Token vào đây...">
+          <button type="button" class="btn-toggle-eye" id="btn-toggle-token-eye" title="Ẩn/Hiện Token">👁️</button>
+        </div>
+        <p class="form-hint">Token được lưu trữ bảo mật trong bộ nhớ riêng của Extension, không bao giờ lộ ra web.</p>
+      </div>
+
+      <button class="btn btn-primary" id="btn-save-manual">
+        <span id="txt-save-manual">Lưu cấu hình</span>
+      </button>
+    </section>
+
+    <!-- Tab 3: Mẫu nội dung gửi -->
+    <section class="tab-content" id="tab-templates">
+      <div class="form-group">
+        <label class="form-label" for="select-template-type">Chọn mẫu PAN cần sửa:</label>
+        <select class="form-control" id="select-template-type" style="font-weight: 600; color: #005baa;">
+          <option value="1">1. Gửi PAN xử lý</option>
+          <option value="2">2. Gửi PAN lắp đặt mới</option>
+          <option value="3">3. Gửi PAN KPSLL</option>
+          <option value="4">4. Chọn danh sách (outbound-auto)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="txt-template-content">Cú pháp mẫu câu từ:</label>
+        <textarea class="form-control" id="txt-template-content" rows="6" style="font-size: 11px; line-height: 1.4;"></textarea>
+        <p class="form-hint">Các biến thay thế: {MA_TB}, {TEN_TB}, {DIACHI_LD}, {DIENTHOAI_KH}, {LOAIHINH_TB}, {TO_KT_QL}, {TENPHONG}, {THOI_GIAN}, {DANH_SACH_CHON}</p>
+      </div>
+
+      <div class="button-group">
+        <button class="btn btn-secondary" id="btn-reset-template">Khôi phục mặc định</button>
+        <button class="btn btn-primary" id="btn-save-template">Lưu mẫu này</button>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="popup-footer">
+      <div class="footer-layout">
+        <span>VNPT Nghệ An &copy; 2026 • v<span id="lbl-current-version">1.0.0</span></span>
+        <button type="button" class="btn-link-action" id="btn-manual-check-update">Kiểm tra cập nhật</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="popup.js" type="module"></script>
+</body>
+</html>
+

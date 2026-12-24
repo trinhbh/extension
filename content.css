@@ -1,0 +1,748 @@
+/* content.css - Stylesheet cho Floating Widget của Extension */
+
+#onebss-pan-assistant-root {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 99999999;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #333333;
+}
+
+/* Nút bong bóng mở nhanh khi thu nhỏ */
+.pan-launcher-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #005baa 0%, #0088cc 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(0, 91, 170, 0.35);
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 2px solid #ffffff;
+  position: relative;
+}
+
+.pan-launcher-btn:hover {
+  transform: scale(1.08) translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 91, 170, 0.5);
+}
+
+.pan-badge-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background-color: #e53935;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 10px;
+  min-width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1.5px solid #ffffff;
+}
+
+.pan-launcher-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.pan-launcher-close {
+  position: absolute;
+  bottom: -2px;
+  left: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #64748b;
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.pan-launcher-wrapper:hover .pan-launcher-close {
+  display: flex;
+}
+
+.pan-launcher-close:hover {
+  background: #ef4444;
+  transform: scale(1.15);
+}
+
+/* Khung Widget chính (bố trí 1 cột gọn gàng, dễ quan sát) */
+.pan-panel-card {
+  width: 560px;
+  max-width: 96vw;
+  max-height: 92vh;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: panSlideIn 0.25s ease-out;
+}
+
+@keyframes panSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Header */
+.pan-panel-header {
+  background: linear-gradient(135deg, #005baa 0%, #0077c8 100%);
+  color: #ffffff;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.pan-header-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.pan-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pan-icon-btn {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+}
+
+.pan-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Body */
+.pan-panel-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+  max-height: calc(90vh - 120px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Thanh thông tin phát hiện thuê bao */
+.pan-detect-banner {
+  background: #f0f7ff;
+  border: 1px solid #bae0ff;
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #0050b3;
+}
+
+/* Hàng trên cùng: Combobox Loại mẫu PAN + Banner cập nhật trên 1 hàng */
+.pan-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.pan-top-select-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Banner Cảnh báo Phiên bản mới (thu gọn 1 dòng) */
+.pan-update-bar {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #92400e;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  animation: panSlideIn 0.25s ease-out;
+}
+
+.pan-btn-update-inline {
+  background: #f59e0b;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.pan-btn-update-inline:hover {
+  background: #d97706;
+  transform: translateY(-1px);
+}
+
+/* Form Groups */
+.pan-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pan-form-label {
+  font-weight: 600;
+  font-size: 12px;
+  color: #475569;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pan-form-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.pan-btn-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: #f0f7ff;
+  color: #005baa;
+  border: 1px solid #bae0ff;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.pan-btn-copy:hover {
+  background-color: #005baa;
+  color: #ffffff;
+  border-color: #005baa;
+}
+
+.pan-form-select,
+.pan-form-input,
+.pan-form-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #1e293b;
+  box-sizing: border-box;
+  background-color: #ffffff;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.pan-form-select:focus,
+.pan-form-input:focus,
+.pan-form-textarea:focus {
+  outline: none;
+  border-color: #005baa;
+  box-shadow: 0 0 0 3px rgba(0, 91, 170, 0.15);
+}
+
+.pan-form-textarea {
+  resize: vertical;
+  min-height: 85px;
+  font-family: inherit;
+  line-height: 1.4;
+}
+
+/* Grid 2 cột */
+.pan-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Footer & Nút bấm */
+.pan-panel-footer {
+  padding: 10px 16px 14px;
+  border-top: 1px solid #f1f5f9;
+  background-color: #f8fafc;
+  display: flex;
+  gap: 8px;
+}
+
+.pan-btn-primary {
+  flex: 1;
+  background: linear-gradient(135deg, #005baa 0%, #0077c8 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.15s;
+  box-shadow: 0 2px 6px rgba(0, 91, 170, 0.25);
+}
+
+.pan-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #004c8f 0%, #0066ad 100%);
+  box-shadow: 0 4px 10px rgba(0, 91, 170, 0.35);
+}
+
+.pan-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pan-btn-secondary {
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.pan-btn-secondary:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Toast Thông báo */
+.pan-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  padding: 12px 18px;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  z-index: 100000000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: panToastIn 0.3s ease-out;
+  max-width: 380px;
+}
+
+.pan-toast-success {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.pan-toast-error {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+}
+
+.pan-toast-warning {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+@keyframes panToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Spinner quay */
+.pan-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: panSpin 0.7s linear infinite;
+}
+
+@keyframes panSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Khối Checklist cho Loại 4: Chọn danh sách */
+.pan-checklist-box {
+  background: #f0f7ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-top: 6px;
+  margin-bottom: 10px;
+  animation: panToastIn 0.2s ease-out;
+}
+
+.pan-checklist-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1e40af;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.pan-checklist-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pan-checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #1f2937;
+  cursor: pointer;
+  user-select: none;
+  padding: 2px 0;
+}
+
+.pan-checklist-item input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  accent-color: #005baa;
+}
+
+.pan-checklist-item:hover {
+  color: #005baa;
+}
+
+/* Màn hình khóa cảnh báo chưa lưu kết quả CSKH (10.42.30.96:8000) */
+.pan-cskh-lock-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: rgba(15, 23, 42, 0.72) !important;
+  backdrop-filter: blur(4px);
+  z-index: 2147483647 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  animation: panToastIn 0.2s ease-out;
+}
+
+.pan-cskh-lock-modal {
+  background: #ffffff;
+  width: 460px;
+  max-width: 92vw;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  border: 2px solid #ef4444;
+  position: relative;
+}
+
+.pan-cskh-lock-header {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+  color: #ffffff;
+  padding: 14px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pan-cskh-lock-body {
+  padding: 18px;
+  color: #1e293b;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.pan-cskh-lock-phones {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pan-cskh-phone-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+
+.pan-cskh-phone-badge {
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 13.5px;
+}
+
+.pan-phone-pending {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.pan-phone-new {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.pan-cskh-lock-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.pan-btn-goto-cskh {
+  background: linear-gradient(135deg, #005baa 0%, #0077c8 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 11px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 4px 12px rgba(0, 91, 170, 0.3);
+  transition: transform 0.15s ease;
+}
+
+.pan-btn-goto-cskh:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #004c91 0%, #0066ad 100%);
+}
+
+.pan-cskh-emergency-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.pan-btn-emergency-unlock {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 2px 4px;
+}
+
+.pan-btn-emergency-unlock:hover {
+  color: #475569;
+}
+
+/* Form bố trí 1 cột dọc */
+.pan-form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.pan-col-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.pan-col-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.pan-row-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pan-required {
+  color: #ef4444;
+  font-weight: 700;
+}
+
+.pan-field-hint-red {
+  font-size: 11px;
+  font-style: italic;
+  color: #ef4444;
+  margin-top: 3px;
+}
+
+.pan-input-unit-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pan-input-unit-wrap input {
+  padding-right: 36px;
+}
+
+.pan-input-unit-suffix {
+  position: absolute;
+  right: 10px;
+  font-size: 11.5px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+/* Danh sách đơn vị nhận việc (cột phải) */
+.pan-recipient-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pan-recipient-row {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr 24px;
+  gap: 6px;
+  align-items: center;
+  background: #f8fafc;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+}
+
+.pan-recipient-row select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+.pan-btn-remove-row {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.pan-btn-remove-row:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.pan-btn-add-recipient {
+  width: 100%;
+  background: #0f5c4d;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.15s;
+}
+
+.pan-btn-add-recipient:hover {
+  background: #0c4a3e;
+}
+
+/* Banner thông báo kết quả gửi PAN ngay trong Widget */
+.pan-send-result-banner {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  animation: panToastIn 0.2s ease-out;
+}
+
+.pan-send-result-success {
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+}
+
+.pan-send-result-error {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+}
+

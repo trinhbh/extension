@@ -1,0 +1,583 @@
+/**
+ * background.js
+ * Service Worker chạy nền xử lý gọi API tránh CORS và quản lý xác thực an toàn
+ */
+
+import {
+  getSecureToken,
+  saveSecureToken,
+  clearAuthSession,
+  getAuthStatus,
+  requestLoginOtp,
+  verifyOtpAndGetToken,
+  compareVersions,
+  normalizeUpdateUrl,
+  extractDriveFolderId,
+  extractFileIdFromFolderHtml,
+  STORAGE_KEYS,
+  DEFAULT_CONFIG
+} from "./auth_service.js";
+
+// Lắng nghe các yêu cầu từ Content Script và Popup
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const { action, payload } = message;
+
+  (async () => {
+    try {
+      switch (action) {
+        case "GET_AUTH_STATUS": {
+          const status = await getAuthStatus();
+          sendResponse({ success: true, data: status });
+          break;
+        }
+
+        case "SAVE_MANUAL_TOKEN": {
+          const { token, apiUrl } = payload || {};
+          if (!token || !token.trim()) {
+            sendResponse({ success: false, error: "Vui lòng nhập Bearer Token." });
+            return;
+          }
+          await saveSecureToken(token);
+          if (apiUrl && apiUrl.trim()) {
+            await chrome.storage.local.set({ [STORAGE_KEYS.API_URL]: apiUrl.trim() });
+          }
+          const status = await getAuthStatus();
+          sendResponse({ success: true, data: status, message: "Đã lưu Bearer Token an toàn." });
+          break;
+        }
+
+        case "REQUEST_OTP": {
+          const { username, password } = payload || {};
+          if (!username || !password) {
+            sendResponse({ success: false, error: "Vui lòng nhập đầy đủ tài khoản và mật khẩu." });
+            return;
+          }
+          const result = await requestLoginOtp(username, password);
+          sendResponse(result);
+          break;
+        }
+
+        case "VERIFY_OTP": {
+          const { otp, sessionId } = payload || {};
+          if (!otp) {
+            sendResponse({ success: false, error: "Vui lòng nhập mã OTP." });
+            return;
+          }
+          const result = await verifyOtpAndGetToken(otp, sessionId);
+          sendResponse(result);
+          break;
+        }
+
+        case "LOGOUT": {
+          await clearAuthSession();
+          sendResponse({ success: true, message: "Đã đăng xuất và xóa phiên làm việc an toàn." });
+          break;
+        }
+
+        case "SAVE_SETTINGS": {
+          const { apiUrl, loginUrl, otpUrl } = payload || {};
+          const updates = {};
+          if (apiUrl) updates[STORAGE_KEYS.API_URL] = apiUrl.trim();
+          if (loginUrl) updates[STORAGE_KEYS.LOGIN_API_URL] = loginUrl.trim();
+          if (otpUrl) updates[STORAGE_KEYS.OTP_API_URL] = otpUrl.trim();
+          await chrome.storage.local.set(updates);
+          sendResponse({ success: true, message: "Đã lưu cài đặt đường dẫn API." });
+          break;
+        }
+
+        case "GET_DANH_MUC": {
+          const result = await handleFetchDanhmuc();
+          sendResponse(result);
+          break;
+        }
+
+        case "CHECK_FOR_UPDATE": {
+          const result = await checkExtensionUpdate(true);
+          sendResponse(result);
+          break;
+        }
+
+        case "TRIGGER_UPDATE": {
+          const result = await handleTriggerUpdate();
+          sendResponse(result);
+          break;
+        }
+
+        case "SEND_PAN": {
+          const result = await handleSendPan(payload);
+          sendResponse(result);
+          break;
+        }
+
+        case "FOCUS_OR_OPEN_CSKH": {
+          const targetUrl = payload?.url || "http://10.42.30.96:8000/employee/tasks";
+          const allTabs = await chrome.tabs.query({});
+          const cskhTab = allTabs.find((t) => (t.url || "").includes("10.42.30.96:8000"));
+          if (cskhTab && cskhTab.id) {
+            await chrome.tabs.update(cskhTab.id, { active: true });
+            if (cskhTab.windowId) {
+              await chrome.windows.update(cskhTab.windowId, { focused: true });
+            }
+            sendResponse({ success: true, focused: true });
+          } else {
+            await chrome.tabs.create({ url: targetUrl, active: true });
+            sendResponse({ success: true, opened: true });
+          }
+          break;
+        }
+
+        case "OPEN_VNPT_LOGIN": {
+          const loginPageUrl = "https://vnptnghean.com.vn/";
+          const allTabs = await chrome.tabs.query({});
+          const vnptTab = allTabs.find((t) => (t.url || "").includes("vnptnghean.com.vn"));
+          if (vnptTab && vnptTab.id) {
+            await chrome.tabs.update(vnptTab.id, { active: true });
+            if (vnptTab.windowId) {
+              await chrome.windows.update(vnptTab.windowId, { focused: true });
+            }
+            sendResponse({ success: true, focused: true });
+          } else {
+            await chrome.tabs.create({ url: loginPageUrl, active: true });
+            sendResponse({ success: true, opened: true });
+          }
+          break;
+        }
+
+        case "CAPTURE_TOKEN": {
+          const { token } = payload || {};
+          if (token && typeof token === "string" && token.trim().length > 15) {
+            await saveSecureToken(token.trim());
+            sendResponse({ success: true });
+          } else {
+            sendResponse({ success: false });
+          }
+          break;
+        }
+
+        default:
+          sendResponse({ success: false, error: `Action '${action}' không được hỗ trợ.` });
+      }
+    } catch (err) {
+      console.error("[PAN Service Worker] Lỗi xử lý message:", err);
+      sendResponse({ success: false, error: err.message || "Đã xảy ra lỗi không xác định." });
+    }
+  })();
+
+  // Trả về true để thông báo hàm callback xử lý bất đồng bộ
+  return true;
+});
+
+/**
+ * Xử lý gửi dữ liệu PAN sang https://vnptnghean.com.vn/
+ */
+async function handleSendPan(panData) {
+  if (!panData || typeof panData !== "object") {
+    return { success: false, error: "Dữ liệu PAN không hợp lệ." };
+  }
+
+  // 1. Kiểm tra Token bảo mật
+  const token = await getSecureToken();
+  if (!token) {
+    return {
+      success: false,
+      errorCode: "AUTH_REQUIRED",
+      error: "Chưa cấu hình hoặc Bearer Token đã hết hạn. Vui lòng bấm vào biểu tượng Extension để đăng nhập / nhập Token."
+    };
+  }
+
+  // 2. Lấy URL API đích
+  const storage = await chrome.storage.local.get([STORAGE_KEYS.API_URL]);
+  let apiUrl = storage[STORAGE_KEYS.API_URL];
+  if (!apiUrl || apiUrl.includes("vnptnghean.com.vn/api/pan/create") || apiUrl.includes("apigateway.vnptnghean.com.vn")) {
+    apiUrl = DEFAULT_CONFIG.DEFAULT_API_URL;
+  }
+
+  // 3. Thực hiện gửi API với Timeout
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000); // Timeout 30 giây
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token.trim()}`,
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/plain, */*"
+      },
+      body: JSON.stringify(panData),
+      signal: controller.signal
+    });
+
+    clearTimeout(timeoutId);
+
+    // Xử lý khi Token hết hạn hoặc không có quyền (401 / 403)
+    if (response.status === 401 || response.status === 403) {
+      return {
+        success: false,
+        errorCode: "UNAUTHORIZED",
+        error: "Phiên làm việc (Bearer Token) không hợp lệ hoặc đã hết hạn (Mã 401/403). Vui lòng đăng nhập lại."
+      };
+    }
+
+    const responseText = await response.text();
+    let responseData;
+    try {
+      responseData = JSON.parse(responseText);
+    } catch {
+      responseData = { rawResponse: responseText };
+    }
+
+    if (!response.ok) {
+      const errorMsg = responseData?.message || responseData?.error || `Máy chủ trả về mã lỗi HTTP ${response.status}`;
+      return {
+        success: false,
+        status: response.status,
+        error: errorMsg,
+        data: responseData
+      };
+    }
+
+    if (responseData && (responseData.success === false || responseData.status === false || responseData.error)) {
+      return {
+        success: false,
+        status: response.status,
+        error: responseData.message || responseData.error || "Máy chủ từ chối xử lý yêu cầu.",
+        data: responseData
+      };
+    }
+
+    return {
+      success: true,
+      status: response.status,
+      message: responseData?.message || "Gửi PAN thành công!",
+      data: responseData
+    };
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err.name === "AbortError") {
+      return {
+        success: false,
+        error: "Kết nối đến máy chủ vnptnghean.com.vn quá thời gian chờ (Timeout 30s)."
+      };
+    }
+    return {
+      success: false,
+      error: `Không thể kết nối đến máy chủ: ${err.message}`
+    };
+  }
+}
+
+/**
+ * Tải danh mục đơn vị & nhân sự từ API csht.vnptnghean.com.vn
+ */
+async function handleFetchDanhmuc() {
+  const token = await getSecureToken();
+  const DANHMUC_URL = "https://csht.vnptnghean.com.vn/api/qlcv/danhmuc";
+
+  const cached = await chrome.storage.local.get(["pan_cached_danhmuc", "pan_cached_form_options", "pan_cached_danhmuc_time"]);
+  const cacheTime = cached.pan_cached_danhmuc_time || 0;
+  if (cached.pan_cached_danhmuc && (Date.now() - cacheTime < 3600000)) {
+    return {
+      success: true,
+      data: cached.pan_cached_danhmuc,
+      formOptions: cached.pan_cached_form_options || null,
+      fromCache: true
+    };
+  }
+
+  if (!token) {
+    if (cached.pan_cached_danhmuc) {
+      return {
+        success: true,
+        data: cached.pan_cached_danhmuc,
+        formOptions: cached.pan_cached_form_options || null,
+        fromCache: true
+      };
+    }
+    return { success: false, error: "Chưa cấu hình Bearer Token để tải danh mục." };
+  }
+
+  try {
+    const res = await fetch(DANHMUC_URL, {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${token.trim()}`,
+        "Accept": "application/json, text/plain, */*"
+      }
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data && Array.isArray(data.lanh_dao_don_vi)) {
+        const congViecList = Array.isArray(data.cong_viec_theo_don_gia) ? data.cong_viec_theo_don_gia : [];
+        const viTriList = [...new Set(congViecList.map((c) => c.nhom_nhan_vien).filter(Boolean))].sort();
+        const formOptions = {
+          quy_trinh: Array.isArray(data.quy_trinh_phieu_cong_viec) ? data.quy_trinh_phieu_cong_viec : [],
+          vi_tri: viTriList,
+          cong_viec: congViecList.map((c) => ({ id: c.id, nhom_nhan_vien: c.nhom_nhan_vien || "", name: c.name }))
+        };
+
+        await chrome.storage.local.set({
+          pan_cached_danhmuc: data.lanh_dao_don_vi,
+          pan_cached_form_options: formOptions,
+          pan_cached_danhmuc_time: Date.now()
+        });
+        return { success: true, data: data.lanh_dao_don_vi, formOptions };
+      }
+    }
+
+    if (cached.pan_cached_danhmuc) {
+      return {
+        success: true,
+        data: cached.pan_cached_danhmuc,
+        formOptions: cached.pan_cached_form_options || null,
+        fromCache: true
+      };
+    }
+    return { success: false, error: `Lỗi tải danh mục (${res.status})` };
+  } catch (err) {
+    if (cached.pan_cached_danhmuc) {
+      return {
+        success: true,
+        data: cached.pan_cached_danhmuc,
+        formOptions: cached.pan_cached_form_options || null,
+        fromCache: true
+      };
+    }
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Kiểm tra phiên bản mới từ Web Server nội bộ / Google Drive
+ */
+async function checkExtensionUpdate(isManual = false) {
+  const currentVersion = chrome.runtime.getManifest().version;
+  const storage = await chrome.storage.local.get([STORAGE_KEYS.UPDATE_CHECK_URL]);
+  const rawUrl = storage[STORAGE_KEYS.UPDATE_CHECK_URL] || DEFAULT_CONFIG.DEFAULT_UPDATE_CHECK_URL;
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    let updateUrl;
+    const folderId = extractDriveFolderId(rawUrl);
+    if (folderId) {
+      const folderListUrl = `https://drive.google.com/embeddedfolderview?id=${folderId}#list`;
+      const folderRes = await fetch(folderListUrl, {
+        method: "GET",
+        headers: { "Cache-Control": "no-cache" },
+        signal: controller.signal
+      });
+      if (!folderRes.ok) {
+        clearTimeout(timeoutId);
+        throw new Error(`Không thể truy cập thư mục Google Drive (mã lỗi ${folderRes.status}). Hãy đảm bảo thư mục đã bật chia sẻ công khai.`);
+      }
+      const folderHtml = await folderRes.text();
+      const versionFileId = extractFileIdFromFolderHtml(folderHtml, "version.json");
+      if (!versionFileId) {
+        clearTimeout(timeoutId);
+        throw new Error("Không tìm thấy file 'version.json' trong thư mục Google Drive. Vui lòng kiểm tra file version.json đã được tải lên thư mục và bật quyền xem công khai.");
+      }
+      updateUrl = `https://drive.google.com/uc?export=download&id=${versionFileId}`;
+    } else {
+      updateUrl = normalizeUpdateUrl(rawUrl);
+    }
+
+    const res = await fetch(updateUrl, {
+      method: "GET",
+      headers: {
+        "Accept": "application/json, text/plain, */*",
+        "Cache-Control": "no-cache"
+      },
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+
+    if (!res.ok) {
+      throw new Error(`Máy chủ cập nhật trả về mã lỗi ${res.status}`);
+    }
+
+    const rawText = await res.text();
+    if (rawText.trim().startsWith("<")) {
+      throw new Error("Đường dẫn trả về trang web HTML (<!DOCTYPE) thay vì dữ liệu JSON. Vui lòng kiểm tra lại link file version.json trên Google Drive (đảm bảo chia sẻ 'Bất kỳ ai có liên kết đều có thể xem') và không dùng link thư mục.");
+    }
+
+    let data;
+    try {
+      data = JSON.parse(rawText);
+    } catch (parseErr) {
+      throw new Error(`Dữ liệu phiên bản không đúng chuẩn JSON: ${parseErr.message}`);
+    }
+
+    const remoteVersion = data?.version;
+
+    if (!remoteVersion) {
+      throw new Error("File version.json không có trường 'version'.");
+    }
+
+    const isNewer = compareVersions(remoteVersion, currentVersion) > 0;
+    const updateInfo = {
+      hasUpdate: isNewer,
+      currentVersion: currentVersion,
+      newVersion: remoteVersion,
+      releaseDate: data.release_date || "",
+      changelog: data.changelog || "",
+      downloadUrl: data.download_url || data.crx_url || "",
+      lastChecked: Date.now()
+    };
+
+    await chrome.storage.local.set({ [STORAGE_KEYS.UPDATE_INFO]: updateInfo });
+
+    // Đồng bộ danh sách checklist từ version.json nếu có
+    if (data?.checklist_items && Array.isArray(data.checklist_items) && data.checklist_items.length > 0) {
+      await chrome.storage.local.set({ [STORAGE_KEYS.CHECKLIST_ITEMS]: data.checklist_items });
+      try {
+        const outboundTabs = await chrome.tabs.query({ url: "*://outbound-auto.vnpt.vn/*" });
+        outboundTabs.forEach((tab) => {
+          chrome.tabs.sendMessage(tab.id, { action: "CHECKLIST_UPDATED", checklistItems: data.checklist_items }).catch(() => {});
+        });
+      } catch {}
+    }
+
+    // Phát thông báo đến các tab OneBSS đang mở
+    try {
+      const tabs = await chrome.tabs.query({ url: "*://onebss.vnpt.vn/*" });
+      tabs.forEach((tab) => {
+        chrome.tabs.sendMessage(tab.id, { action: "UPDATE_STATUS_CHANGED", updateInfo }).catch(() => {});
+      });
+    } catch {}
+
+    if (isNewer) {
+      return {
+        success: true,
+        hasUpdate: true,
+        message: `Đã có phiên bản mới v${remoteVersion}!`,
+        updateInfo: updateInfo
+      };
+    } else {
+      return {
+        success: true,
+        hasUpdate: false,
+        message: `Bạn đang sử dụng phiên bản mới nhất (v${currentVersion}).`,
+        updateInfo: updateInfo
+      };
+    }
+  } catch (err) {
+    if (isManual) {
+      return {
+        success: false,
+        error: `Không thể kiểm tra cập nhật: ${err.message}`
+      };
+    }
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Xử lý khi người dùng bấm nút "Cập nhật ngay"
+ * Kích hoạt cơ chế tự động tải và cài đặt ngầm chính thống của Google Chrome
+ */
+async function handleTriggerUpdate() {
+  if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.requestUpdateCheck) {
+    try {
+      const updateResult = await new Promise((resolve) => {
+        chrome.runtime.requestUpdateCheck((status, details) => {
+          if (chrome.runtime.lastError) {
+            resolve({
+              success: false,
+              isError: true,
+              error: chrome.runtime.lastError.message || "Lỗi yêu cầu cập nhật từ Chrome."
+            });
+            return;
+          }
+
+          if (status === "update_available") {
+            // Chrome đang tự động tải ngầm bản mới và cài đặt đè.
+            setTimeout(() => {
+              if (chrome.runtime.reload) {
+                chrome.runtime.reload();
+              }
+            }, 1200);
+            resolve({
+              success: true,
+              status: status,
+              message: `🚀 Đã phát hiện bản mới v${details?.version || ""}! Chrome đang tự động tải và cài đặt ngầm... Tiện ích sẽ tự khởi động lại.`
+            });
+          } else if (status === "no_update") {
+            resolve({
+              success: true,
+              status: status,
+              message: "Bạn đang sử dụng phiên bản mới nhất. Không có bản cập nhật nào từ Chrome."
+            });
+          } else if (status === "throttled") {
+            resolve({
+              success: false,
+              status: status,
+              error: "Chrome đang tạm thời giới hạn tần suất kiểm tra cập nhật. Vui lòng thử lại sau ít phút."
+            });
+          } else {
+            resolve({
+              success: false,
+              status: status,
+              error: `Trạng thái cập nhật: ${status}`
+            });
+          }
+        });
+      });
+
+      // Nếu Chrome báo lỗi vì đang chạy ở chế độ thư mục giải nén (unpacked)
+      if (!updateResult.success && updateResult.error && updateResult.error.toLowerCase().includes("unpacked")) {
+        return {
+          success: false,
+          error: "Tiện ích đang chạy ở chế độ Thư mục giải nén (Load Unpacked). Để Chrome tự động tải và cài đặt ngầm 100%, bạn cần cài tiện ích bằng file đóng gói .crx."
+        };
+      }
+
+      return updateResult;
+    } catch (err) {
+      return {
+        success: false,
+        error: `Không thể kích hoạt tự động cập nhật: ${err.message}`
+      };
+    }
+  }
+
+  return {
+    success: false,
+    error: "Trình duyệt không hỗ trợ API tự động cập nhật (requestUpdateCheck)."
+  };
+}
+
+// Khởi tạo danh sách checklist ban đầu từ file version.json cục bộ
+async function initializeLocalChecklist() {
+  try {
+    const storage = await chrome.storage.local.get([STORAGE_KEYS.CHECKLIST_ITEMS]);
+    if (!storage[STORAGE_KEYS.CHECKLIST_ITEMS] || !Array.isArray(storage[STORAGE_KEYS.CHECKLIST_ITEMS])) {
+      const res = await fetch(chrome.runtime.getURL("version.json"));
+      if (res.ok) {
+        const localVersionData = await res.json();
+        if (localVersionData?.checklist_items && Array.isArray(localVersionData.checklist_items)) {
+          await chrome.storage.local.set({ [STORAGE_KEYS.CHECKLIST_ITEMS]: localVersionData.checklist_items });
+          return;
+        }
+      }
+      await chrome.storage.local.set({ [STORAGE_KEYS.CHECKLIST_ITEMS]: DEFAULT_CONFIG.DEFAULT_CHECKLIST_ITEMS });
+    }
+  } catch {
+    await chrome.storage.local.set({ [STORAGE_KEYS.CHECKLIST_ITEMS]: DEFAULT_CONFIG.DEFAULT_CHECKLIST_ITEMS }).catch(() => {});
+  }
+}
+initializeLocalChecklist();
+
+// Tự động kiểm tra cập nhật khi khởi động hoặc cài đặt
+chrome.runtime.onInstalled.addListener(() => {
+  initializeLocalChecklist();
+  setTimeout(() => checkExtensionUpdate(false), 3000);
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  initializeLocalChecklist();
+  setTimeout(() => checkExtensionUpdate(false), 5000);
+});
+
