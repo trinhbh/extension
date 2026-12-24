@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tiện ích ob CSKH VNPT Nghệ An",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "update_url": "https://raw.githubusercontent.com/trinhbh/extension/main/updates.xml",
   "description": "Tiện ích hỗ trợ thu thập dữ liệu trên OneBSS và đóng gói gửi PAN sang vnptnghean.com.vn",
   "permissions": [
