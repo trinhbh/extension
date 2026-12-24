@@ -526,11 +526,11 @@ async function handleTriggerUpdate() {
         });
       });
 
-      // Nếu Chrome báo lỗi vì đang chạy ở chế độ thư mục giải nén (unpacked)
-      if (!updateResult.success && updateResult.error && updateResult.error.toLowerCase().includes("unpacked")) {
+      // Nếu không thể tự động cập nhật ngầm (VD: đang chạy Load Unpacked hoặc Chrome chặn) -> Hướng dẫn chạy temp\cap_nhat_nhanh.bat
+      if (!updateResult.success) {
         return {
           success: false,
-          error: "Đang dùng bản Giải nén (Load Unpacked). Hãy nhấp đúp file 'temp\\cap_nhat_nhanh.bat' trong thư mục tiện ích để tự tải bản mới từ GitHub, rồi bấm Reload trên chrome://extensions/."
+          error: "Không thể tự động cập nhật trực tiếp trên trình duyệt. Vui lòng mở thư mục tiện ích và nhấp đúp file 'temp\\cap_nhat_nhanh.bat' để tự tải bản mới từ GitHub, sau đó bấm Tải lại (Reload) trên chrome://extensions/."
         };
       }
 
@@ -538,14 +538,14 @@ async function handleTriggerUpdate() {
     } catch (err) {
       return {
         success: false,
-        error: `Không thể kích hoạt tự động cập nhật: ${err.message}`
+        error: `Không thể tự động cập nhật (${err.message}). Vui lòng chạy file 'temp\\cap_nhat_nhanh.bat' trong thư mục tiện ích để cập nhật từ GitHub.`
       };
     }
   }
 
   return {
     success: false,
-    error: "Trình duyệt không hỗ trợ API tự động cập nhật (requestUpdateCheck)."
+    error: "Trình duyệt không hỗ trợ tự động cập nhật ngầm. Vui lòng chạy file 'temp\\cap_nhat_nhanh.bat' trong thư mục tiện ích để cập nhật từ GitHub."
   };
 }
 

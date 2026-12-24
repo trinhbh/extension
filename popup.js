@@ -347,11 +347,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     btnPopupUpdate.textContent = "Đang tải...";
     try {
       const res = await chrome.runtime.sendMessage({ action: "TRIGGER_UPDATE" });
-      if (res?.message) {
+      if (res && res.success && res.message) {
         showAlert(res.message, "success");
+      } else {
+        const fallbackMsg = res?.error || "Không thể tự động cập nhật. Vui lòng mở thư mục tiện ích và chạy file 'temp\\cap_nhat_nhanh.bat' để cập nhật từ GitHub.";
+        showAlert(fallbackMsg, "info", 12000);
+        if (lblUpdateChangelog) {
+          lblUpdateChangelog.textContent = fallbackMsg;
+        }
       }
     } catch (e) {
-      showAlert(`Lỗi: ${e.message}`, "error");
+      showAlert(`Lỗi: ${e.message}. Vui lòng chạy file 'temp\\cap_nhat_nhanh.bat' để cập nhật.`, "error", 10000);
     } finally {
       btnPopupUpdate.disabled = false;
       btnPopupUpdate.textContent = "Cập nhật ngay";
@@ -460,13 +466,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // Helper hiển thị thông báo
-  function showAlert(msg, type = "info") {
+  function showAlert(msg, type = "info", duration = 5000) {
     alertBox.textContent = msg;
     alertBox.className = `alert-box alert-${type}`;
     alertBox.style.display = "block";
     setTimeout(() => {
       alertBox.style.display = "none";
-    }, 5000);
+    }, duration);
   }
 });
 

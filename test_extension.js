@@ -252,6 +252,8 @@ assert(popupHtmlRaw.includes("manual-update-url"), "Thiếu cấu hình manual-u
 assert(popupHtmlRaw.includes("btn-manual-check-update"), "Thiếu nút btn-manual-check-update trong popup.html");
 assert(contentJsRaw.includes("pan-update-bar"), "Thiếu banner pan-update-bar trong content.js");
 assert(contentJsRaw.includes("pan-btn-update-inline"), "Thiếu nút pan-btn-update-inline trong content.js");
+assert(contentJsRaw.includes("cap_nhat_nhanh.bat"), "Thiếu hướng dẫn fallback cap_nhat_nhanh.bat trong content.js");
+assert(popupJsRaw.includes("cap_nhat_nhanh.bat"), "Thiếu hướng dẫn fallback cap_nhat_nhanh.bat trong popup.js");
 assert(contentJsRaw.includes("UPDATE_STATUS_CHANGED"), "Thiếu bắt sự kiện UPDATE_STATUS_CHANGED trong content.js");
 console.log("   [PASS] Toàn bộ cơ chế kiểm tra và cập nhật phiên bản hoạt động đồng bộ.");
 

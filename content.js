@@ -593,11 +593,14 @@
         showToast("Đang kích hoạt cập nhật phiên bản...", "info");
         try {
           const res = await chrome.runtime.sendMessage({ action: "TRIGGER_UPDATE" });
-          if (res?.message) {
-            showToast(res.message, "success");
+          if (res && res.success && res.message) {
+            showToast(res.message, "success", 6000);
+          } else {
+            const fallbackMsg = res?.error || "Không thể tự động cập nhật. Vui lòng chạy file 'temp\\cap_nhat_nhanh.bat' trong thư mục tiện ích để cập nhật từ GitHub.";
+            showToast(fallbackMsg, "warning", 10000);
           }
         } catch (e) {
-          showToast(`Lỗi cập nhật: ${e.message}`, "error");
+          showToast(`Lỗi cập nhật: ${e.message}. Vui lòng chạy file 'temp\\cap_nhat_nhanh.bat'.`, "error", 10000);
         }
       });
 
