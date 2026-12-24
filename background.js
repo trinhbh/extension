@@ -530,7 +530,7 @@ async function handleTriggerUpdate() {
       if (!updateResult.success && updateResult.error && updateResult.error.toLowerCase().includes("unpacked")) {
         return {
           success: false,
-          error: "Đang dùng bản Giải nén (Load Unpacked). Hãy nhấp đúp file 'cap_nhat_nhanh.bat' trong thư mục tiện ích để tự tải bản mới từ GitHub, rồi bấm Reload trên chrome://extensions/."
+          error: "Đang dùng bản Giải nén (Load Unpacked). Hãy nhấp đúp file 'temp\\cap_nhat_nhanh.bat' trong thư mục tiện ích để tự tải bản mới từ GitHub, rồi bấm Reload trên chrome://extensions/."
         };
       }
 
