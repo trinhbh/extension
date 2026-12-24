@@ -530,7 +530,7 @@ async function handleTriggerUpdate() {
       if (!updateResult.success && updateResult.error && updateResult.error.toLowerCase().includes("unpacked")) {
         return {
           success: false,
-          error: "Tiện ích đang chạy ở chế độ Thư mục giải nén (Load Unpacked). Để Chrome tự động tải và cài đặt ngầm 100%, bạn cần cài tiện ích bằng file đóng gói .crx."
+          error: "Đang dùng bản Giải nén (Load Unpacked). Hãy nhấp đúp file 'cap_nhat_nhanh.bat' trong thư mục tiện ích để tự tải bản mới từ GitHub, rồi bấm Reload trên chrome://extensions/."
         };
       }
 

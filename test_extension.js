@@ -223,6 +223,11 @@ assert(updatesXmlRaw.includes("app"), "updates.xml thiếu thẻ app");
 assert(updatesXmlRaw.includes("updatecheck"), "updates.xml thiếu thẻ updatecheck");
 assert(updatesXmlRaw.includes("https://raw.githubusercontent.com/trinhbh/extension/main/Extension%20PAN.crx"), "updates.xml chưa trỏ đúng codebase GitHub Extension PAN.crx");
 
+// Kiểm tra tệp cap_nhat_nhanh.bat
+const capNhatBatRaw = fs.readFileSync("cap_nhat_nhanh.bat", "utf-8");
+assert(capNhatBatRaw.includes("https://github.com/trinhbh/extension/archive/refs/heads/main.zip"), "cap_nhat_nhanh.bat thiếu link tải ZIP GitHub");
+assert(capNhatBatRaw.includes("Expand-Archive"), "cap_nhat_nhanh.bat thiếu lệnh giải nén Expand-Archive");
+
 // Kiểm tra background.js
 const backgroundJsRaw = fs.readFileSync("background.js", "utf-8");
 assert(backgroundJsRaw.includes("checkExtensionUpdate"), "Thiếu hàm checkExtensionUpdate trong background.js");
