@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "release_date": "2026-12-24",
   "changelog": "Phiên bản chính thức tích hợp trợ lý gửi PAN OneBSS, mô phỏng form Giao việc 1 cột, tự động bắt Token và đồng bộ cập nhật GitHub.",
   "download_url": "https://raw.githubusercontent.com/trinhbh/extension/main/Extension%20PAN.crx",
