@@ -334,7 +334,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (info && info.hasUpdate) {
         if (updateBanner) updateBanner.style.display = "block";
         if (lblNewVersion) lblNewVersion.textContent = `v${info.newVersion}`;
-        if (lblUpdateChangelog) lblUpdateChangelog.textContent = info.changelog || "Đã có phiên bản mới, nhấn để cập nhật.";
+        if (lblUpdateChangelog) {
+          const changelogText = info.changelog || "Đã có phiên bản mới.";
+          lblUpdateChangelog.innerHTML = `${changelogText}<br><strong style="color:#b45309;display:block;margin-top:4px;">👉 Để cập nhật: Mở thư mục tiện ích → vào <code>temp</code> → chạy file <code>cap_nhat_nhanh.bat</code>, rồi bấm Tải lại trên <code>chrome://extensions/</code>.</strong>`;
+        }
       } else {
         if (updateBanner) updateBanner.style.display = "none";
       }
@@ -371,7 +374,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const res = await chrome.runtime.sendMessage({ action: "CHECK_FOR_UPDATE" });
       if (res && res.success) {
         if (res.hasUpdate) {
-          showAlert(`🔔 ${res.message}`, "success");
+          showAlert(`🔔 ${res.message}`, "success", 10000);
         } else {
           showAlert(res.message || "Bạn đang sử dụng phiên bản mới nhất.", "info");
         }

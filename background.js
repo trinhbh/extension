@@ -452,7 +452,7 @@ async function checkExtensionUpdate(isManual = false) {
       return {
         success: true,
         hasUpdate: true,
-        message: `Đã có phiên bản mới v${remoteVersion}!`,
+        message: `Đã có phiên bản mới v${remoteVersion}! Vui lòng chạy file 'temp\\cap_nhat_nhanh.bat' trong thư mục tiện ích để cập nhật.`,
         updateInfo: updateInfo
       };
     } else {
