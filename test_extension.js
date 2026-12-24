@@ -236,6 +236,7 @@ assert(dayLenGitRaw.includes("git push -u origin main"), "temp/day_len_git.bat t
 // Kiểm tra background.js
 const backgroundJsRaw = fs.readFileSync("background.js", "utf-8");
 assert(backgroundJsRaw.includes("checkExtensionUpdate"), "Thiếu hàm checkExtensionUpdate trong background.js");
+assert(backgroundJsRaw.includes('cache: "no-store"'), "Thiếu cấu hình chống cache no-store trong background.js");
 assert(backgroundJsRaw.includes("handleTriggerUpdate"), "Thiếu hàm handleTriggerUpdate trong background.js");
 assert(backgroundJsRaw.includes("requestUpdateCheck"), "Thiếu gọi requestUpdateCheck trong background.js");
 assert(!backgroundJsRaw.includes("chrome.tabs.create({ url: downloadUrl })"), "handleTriggerUpdate không được tự ý mở tab tải zip");

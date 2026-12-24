@@ -384,8 +384,13 @@ async function checkExtensionUpdate(isManual = false) {
       updateUrl = normalizeUpdateUrl(rawUrl);
     }
 
-    const res = await fetch(updateUrl, {
+    // Thêm tham số chống cache (?t=...) để không bị trình duyệt / CDN GitHub trả về bản cũ
+    const cacheBuster = updateUrl.includes("?") ? `&t=${Date.now()}` : `?t=${Date.now()}`;
+    const fetchUrl = `${updateUrl}${cacheBuster}`;
+
+    const res = await fetch(fetchUrl, {
       method: "GET",
+      cache: "no-store",
       headers: {
         "Accept": "application/json, text/plain, */*",
         "Cache-Control": "no-cache"
