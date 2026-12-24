@@ -12,9 +12,9 @@ set "ZIP_FILE=%TMP_DIR%\main.zip"
 
 mkdir "%TMP_DIR%" >nul 2>nul
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri 'https://github.com/trinhbh/extension/archive/refs/heads/main.zip' -OutFile '%ZIP_FILE%' -UseBasicParsing; Expand-Archive -Path '%ZIP_FILE%' -DestinationPath '%TMP_DIR%\extracted' -Force; $src = Get-ChildItem -Path '%TMP_DIR%\extracted' -Directory | Select-Object -First 1; if ($src) { Copy-Item -Path ($src.FullName + '\*') -Destination '%TARGET_DIR%' -Recurse -Force }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri 'https://github.com/trinhbh/extension/archive/refs/heads/main.zip' -OutFile '%ZIP_FILE%' -UseBasicParsing; Expand-Archive -Path '%ZIP_FILE%' -DestinationPath '%TMP_DIR%\extracted' -Force; $src = Get-ChildItem -Path '%TMP_DIR%\extracted' -Directory | Select-Object -First 1; if ($src) { Copy-Item -Path ($src.FullName + '\*') -Destination '%TARGET_DIR%' -Recurse -Force }"
 
-if %errorlevel% neq 0 (
+if errorlevel 1 (
     echo.
     echo [LOI] Khong the tai hoac giai nen ban cap nhat tu GitHub!
     echo Vui long kiem tra ket noi mang hoac thu lai sau.
