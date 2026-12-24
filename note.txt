@@ -1,2 +1,7 @@
-thư mục update
-https://drive.google.com/drive/u/1/folders/1TEyXfdNwIh_7ZAat5iK_Fv6h8KwEDa6k
+Mỗi khi bạn muốn phát hành bản cập nhật mới sau này (VD: v1.0.1)
+Tăng "version" trong manifest.json, updates.xml, version.json lên 1.0.1.
+Chạy pack_extension.bat →→ copy đè Extension PAN.crx mới vào thư mục D:\python\Extension PAN\.
+Chạy 3 lệnh đẩy lên GitHub:
+git add .
+git commit -m "Cap nhat phien ban v1.0.1"
+git push
