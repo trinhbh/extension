@@ -336,7 +336,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (lblNewVersion) lblNewVersion.textContent = `v${info.newVersion}`;
         if (lblUpdateChangelog) {
           const changelogText = info.changelog || "Đã có phiên bản mới.";
-          lblUpdateChangelog.innerHTML = `${changelogText}<br><strong style="color:#b45309;display:block;margin-top:4px;">👉 Để cập nhật: Chạy file <code>D:\\tien_ich\\temp\\cap_nhat_nhanh.bat</code>, rồi bấm Tải lại trên <code>chrome://extensions/</code>.</strong>`;
+          lblUpdateChangelog.innerHTML = `${changelogText}<br><strong style="color:#b45309;display:block;margin-top:4px;">👉 Để cập nhật: Chạy file <code>D:\\tien_ich\\cap_nhat_nhanh.bat</code>, rồi bấm Tải lại trên <code>chrome://extensions/</code>.</strong><button type="button" id="btn-copy-update-cmd" style="margin-top:6px;padding:3px 8px;font-size:11px;font-weight:600;background:#fff;border:1px solid #d97706;color:#b45309;border-radius:4px;cursor:pointer;">📋 Copy lệnh chạy (Win+R)</button>`;
+          document.getElementById("btn-copy-update-cmd")?.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText("D:\\tien_ich\\cap_nhat_nhanh.bat");
+              showAlert("✅ Đã copy 'D:\\tien_ich\\cap_nhat_nhanh.bat'! Nhấn Win + R → Ctrl + V → Enter để cập nhật.", "success", 10000);
+            } catch {}
+          });
         }
       } else {
         if (updateBanner) updateBanner.style.display = "none";

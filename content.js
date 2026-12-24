@@ -597,8 +597,14 @@
             showInlineSendResult(res.message, true);
             showToast(res.message, "success", 6000);
           } else {
-            const fallbackMsg = res?.error || "Không thể tự động cập nhật. Vui lòng chạy file 'D:\\tien_ich\\temp\\cap_nhat_nhanh.bat' để cập nhật từ GitHub.";
-            showInlineSendResult(`ℹ️ ${fallbackMsg}`, false);
+            const cmdPath = "D:\\tien_ich\\cap_nhat_nhanh.bat";
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(cmdPath);
+              }
+            } catch {}
+            const fallbackMsg = `ℹ️ Đã copy '${cmdPath}'! Hãy nhấn Win + R → Ctrl + V → Enter để cập nhật tự động.`;
+            showInlineSendResult(fallbackMsg, false);
             showToast(fallbackMsg, "warning", 10000);
           }
         } catch (e) {

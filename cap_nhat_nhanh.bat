@@ -13,7 +13,7 @@ set "ZIP_FILE=%TMP_DIR%\main.zip"
 
 mkdir "%TMP_DIR%" >nul 2>nul
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri 'https://github.com/trinhbh/extension/archive/refs/heads/main.zip' -OutFile '%ZIP_FILE%' -UseBasicParsing; Expand-Archive -Path '%ZIP_FILE%' -DestinationPath '%TMP_DIR%\extracted' -Force; $src = Get-ChildItem -Path '%TMP_DIR%\extracted' -Directory | Select-Object -First 1; if ($src) { Get-ChildItem -Path $src.FullName | Where-Object { $_.Name -ne 'temp' } | Copy-Item -Destination '%TARGET_DIR%' -Recurse -Force }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri 'https://github.com/trinhbh/extension/archive/refs/heads/main.zip' -OutFile '%ZIP_FILE%' -UseBasicParsing; Expand-Archive -Path '%ZIP_FILE%' -DestinationPath '%TMP_DIR%\extracted' -Force; $src = Get-ChildItem -Path '%TMP_DIR%\extracted' -Directory | Select-Object -First 1; if ($src) { Get-ChildItem -Path $src.FullName | Where-Object { $_.Name -ne 'cap_nhat_nhanh.bat' -and $_.Name -ne 'temp' } | Copy-Item -Destination '%TARGET_DIR%' -Recurse -Force }"
 
 if errorlevel 1 (
     echo.
@@ -40,5 +40,14 @@ echo     - Bam nut "Tai tien ich da giai nen" o goc tren ben trai
 echo     - Chon thu muc chua code tien ich: %TARGET_DIR%
 echo     - Sau khi nap xong, the tien ich se hien ra kem bieu tuong Tai lai o goc duoi!
 echo =======================================================
+echo.
+echo [*] Dang mo trang chrome://extensions/ de ban bam nut Tai lai...
+if exist "C:\Program Files\Google\Chrome\Application\chrome.exe" (
+    start "" "C:\Program Files\Google\Chrome\Application\chrome.exe" "chrome://extensions/"
+) else if exist "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" (
+    start "" "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" "chrome://extensions/"
+) else (
+    start "" chrome "chrome://extensions/"
+)
 echo.
 pause
