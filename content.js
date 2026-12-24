@@ -597,7 +597,7 @@
             showInlineSendResult(res.message, true);
             showToast(res.message, "success", 6000);
           } else {
-            const fallbackMsg = res?.error || "Không thể tự động cập nhật. Vui lòng chạy file 'temp\\cap_nhat_nhanh.bat' trong thư mục tiện ích để cập nhật từ GitHub.";
+            const fallbackMsg = res?.error || "Không thể tự động cập nhật. Vui lòng chạy file 'D:\\tien_ich\\temp\\cap_nhat_nhanh.bat' để cập nhật từ GitHub.";
             showInlineSendResult(`ℹ️ ${fallbackMsg}`, false);
             showToast(fallbackMsg, "warning", 10000);
           }

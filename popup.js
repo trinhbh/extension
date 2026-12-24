@@ -336,7 +336,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (lblNewVersion) lblNewVersion.textContent = `v${info.newVersion}`;
         if (lblUpdateChangelog) {
           const changelogText = info.changelog || "Đã có phiên bản mới.";
-          lblUpdateChangelog.innerHTML = `${changelogText}<br><strong style="color:#b45309;display:block;margin-top:4px;">👉 Để cập nhật: Mở thư mục tiện ích → vào <code>temp</code> → chạy file <code>cap_nhat_nhanh.bat</code>, rồi bấm Tải lại trên <code>chrome://extensions/</code>.</strong>`;
+          lblUpdateChangelog.innerHTML = `${changelogText}<br><strong style="color:#b45309;display:block;margin-top:4px;">👉 Để cập nhật: Chạy file <code>D:\\tien_ich\\temp\\cap_nhat_nhanh.bat</code>, rồi bấm Tải lại trên <code>chrome://extensions/</code>.</strong>`;
         }
       } else {
         if (updateBanner) updateBanner.style.display = "none";
@@ -353,7 +353,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (res && res.success && res.message) {
         showAlert(res.message, "success");
       } else {
-        const fallbackMsg = res?.error || "Không thể tự động cập nhật. Vui lòng mở thư mục tiện ích và chạy file 'temp\\cap_nhat_nhanh.bat' để cập nhật từ GitHub.";
+        const fallbackMsg = res?.error || "Không thể tự động cập nhật. Vui lòng chạy file 'D:\\tien_ich\\temp\\cap_nhat_nhanh.bat' để cập nhật từ GitHub.";
         showAlert(fallbackMsg, "info", 12000);
         if (lblUpdateChangelog) {
           lblUpdateChangelog.textContent = fallbackMsg;

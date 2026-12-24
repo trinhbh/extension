@@ -5,9 +5,8 @@ echo =======================================================
 echo.
 echo [*] Dang tai phien ban moi nhat tu GitHub...
 
-set "SCRIPT_DIR=%~dp0"
-if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
-for %%I in ("%SCRIPT_DIR%\..") do set "TARGET_DIR=%%~fI"
+set "TARGET_DIR=D:\tien_ich"
+if not exist "%TARGET_DIR%" mkdir "%TARGET_DIR%" >nul 2>nul
 
 set "TMP_DIR=%TEMP%\pan_ext_update_%RANDOM%"
 set "ZIP_FILE=%TMP_DIR%\main.zip"
@@ -29,7 +28,7 @@ rmdir /s /q "%TMP_DIR%" >nul 2>nul
 
 echo.
 echo =======================================================
-echo [THANH CONG] Da cap nhat ma nguon moi nhat!
+echo [THANH CONG] Da cap nhat ma nguon moi nhat vao: %TARGET_DIR%
 echo.
 echo Buoc tiep theo:
 echo   1. Mo Chrome va truy cap: chrome://extensions/

@@ -452,7 +452,7 @@ async function checkExtensionUpdate(isManual = false) {
       return {
         success: true,
         hasUpdate: true,
-        message: `Đã có phiên bản mới v${remoteVersion}! Vui lòng chạy file 'temp\\cap_nhat_nhanh.bat' trong thư mục tiện ích để cập nhật.`,
+        message: `Đã có phiên bản mới v${remoteVersion}! Vui lòng chạy file 'D:\\tien_ich\\temp\\cap_nhat_nhanh.bat' để cập nhật.`,
         updateInfo: updateInfo
       };
     } else {
@@ -530,7 +530,7 @@ async function handleTriggerUpdate() {
       if (!updateResult.success) {
         return {
           success: false,
-          error: "Không thể tự động cập nhật trực tiếp trên trình duyệt. Vui lòng mở thư mục tiện ích và nhấp đúp file 'temp\\cap_nhat_nhanh.bat' để tự tải bản mới từ GitHub, sau đó bấm Tải lại (Reload) trên chrome://extensions/."
+          error: "Không thể tự động cập nhật trực tiếp trên trình duyệt. Vui lòng nhấp đúp file 'D:\\tien_ich\\temp\\cap_nhat_nhanh.bat' để tự tải bản mới từ GitHub, sau đó bấm Tải lại (Reload) trên chrome://extensions/."
         };
       }
 

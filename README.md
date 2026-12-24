@@ -14,7 +14,7 @@ Extension được phát triển theo tiêu chuẩn **Manifest V3** an toàn nh�
 3. Bấm vào nút **"Tải tiện ích đã giải nén" (Load unpacked)** ở góc trên bên trái.
 4. Chọn thư mục dự án:
    ```text
-   D:\python\Extension PAN
+   D:\tien_ich
    ```
 5. Tiện ích **"Tiện ích ob CSKH VNPT Nghệ An"** sẽ xuất hiện trên thanh công cụ của trình duyệt. Bạn nên bấm vào biểu tượng "Mảnh ghép" trên thanh công cụ và ghim (Pin 📌) extension để tiện sử dụng.
 
