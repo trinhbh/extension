@@ -403,6 +403,10 @@ assert(contentJsRaw.includes("pan-ob-table") && contentJsRaw.includes("obFilterT
 assert(contentJsRaw.includes("pan-ob-nguoi-goi") && contentJsRaw.includes("getEffectiveNguoiGoi"), "Thiếu ô nhập tài khoản pan-ob-nguoi-goi và getEffectiveNguoiGoi trong content.js");
 assert(contentJsRaw.includes("pan-ob-summary") && contentCssRaw.includes(".pan-ob-summary"), "Thiếu hiển thị số lượng bản ghi pan-ob-summary");
 assert(contentJsRaw.includes("triggerEyeBeamCall") && contentJsRaw.includes("eyebeam:") && contentJsRaw.includes("pan-ob-eyebeam"), "Thiếu tính năng kích hoạt cuộc gọi eyebeam: trong content.js");
+assert(contentJsRaw.includes("tram_vt") && contentJsRaw.includes("loaihinh_tb") && contentJsRaw.includes("diachi_ld") && contentJsRaw.includes("tocdo") && contentJsRaw.includes("ten_dt"), "Thiếu hiển thị các trường mở rộng tram_vt, loaihinh_tb, diachi_ld, tocdo, ten_dt trong content.js");
+assert(contentCssRaw.includes(".pan-ob-meta") && contentCssRaw.includes(".pan-ob-meta-addr"), "Thiếu CSS .pan-ob-meta trong content.css");
+assert(contentJsRaw.includes("pan-ob-tram") && contentJsRaw.includes("pan-ob-loaihinh") && contentJsRaw.includes("pan-ob-tocdo") && contentJsRaw.includes("pan-ob-tendt"), "Thiếu 4 bộ lọc chi tiết Trạm VT, Loại hình, Tốc độ, Đối tượng trong content.js");
+assert(contentCssRaw.includes(".pan-ob-extra-filters"), "Thiếu CSS .pan-ob-extra-filters trong content.css");
 assert(contentJsRaw.includes("setupDragAndResize") && contentJsRaw.includes("pan_widget_rect"), "Thiếu logic kéo thả & co giãn form trong content.js");
 assert(contentJsRaw.includes("data-resize-dir") && contentJsRaw.includes("pan-ob-dup-"), "Thiếu resize đa hướng và tô màu nhóm trùng SO_DT trong content.js");
 assert(contentCssRaw.includes(".pan-resize-handle") && contentCssRaw.includes(".pan-ob-dup-0"), "Thiếu CSS .pan-resize-handle và .pan-ob-dup-0 trong content.css");

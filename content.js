@@ -405,6 +405,11 @@
   let obFilterDate = getTodayIsoDate();
   let obFilterStatus = "ALL";
   let obFilterTable = "ALL";
+  let obFilterTram = "ALL";
+  let obFilterLoaiHinh = "ALL";
+  let obFilterTocDo = "ALL";
+  let obFilterTenDt = "ALL";
+  let obShowExtraFilters = false;
   let obFilterQuery = "";
   let obCustomNguoiGoi = "";
   let obEyebeamEnabled = true;
@@ -795,6 +800,26 @@
       return;
     }
 
+    const fillExtraSelect = (selectId, values, currentVal, allLabel) => {
+      const selEl = document.getElementById(selectId);
+      if (!selEl) return currentVal;
+      const validVal = values.includes(currentVal) ? currentVal : "ALL";
+      selEl.innerHTML = [
+        `<option value="ALL">${escapeHtmlSafe(allLabel)}</option>`,
+        ...values.map((v) => `<option value="${escapeHtmlSafe(v)}" ${v === validVal ? "selected" : ""}>${escapeHtmlSafe(v)}</option>`)
+      ].join("");
+      return validVal;
+    };
+
+    const uniqueSorted = (extractor) => Array.from(
+      new Set(assignedSurveys.map((r) => String(extractor(r) ?? "").trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b));
+
+    obFilterTram = fillExtraSelect("pan-ob-tram", uniqueSorted((r) => r.tram_vt ?? r.TRAM_VT), obFilterTram, "Tất cả Trạm VT");
+    obFilterLoaiHinh = fillExtraSelect("pan-ob-loaihinh", uniqueSorted((r) => r.loaihinh_tb ?? r.LOAIHINH_TB), obFilterLoaiHinh, "Tất cả Loại hình");
+    obFilterTocDo = fillExtraSelect("pan-ob-tocdo", uniqueSorted((r) => r.tocdo ?? r.TOCDO), obFilterTocDo, "Tất cả Tốc độ");
+    obFilterTenDt = fillExtraSelect("pan-ob-tendt", uniqueSorted((r) => r.ten_dt ?? r.TEN_DT), obFilterTenDt, "Tất cả Đối tượng");
+
     const q = obFilterQuery.trim().toLowerCase();
     const filtered = assignedSurveys.filter((row) => {
       const rowStatus = String(row.trang_thai || "Chưa gọi");
@@ -805,18 +830,34 @@
       if (obFilterTable !== "ALL" && rowTable !== obFilterTable) {
         return false;
       }
+      if (obFilterTram !== "ALL" && String(row.tram_vt ?? row.TRAM_VT ?? "").trim() !== obFilterTram) {
+        return false;
+      }
+      if (obFilterLoaiHinh !== "ALL" && String(row.loaihinh_tb ?? row.LOAIHINH_TB ?? "").trim() !== obFilterLoaiHinh) {
+        return false;
+      }
+      if (obFilterTocDo !== "ALL" && String(row.tocdo ?? row.TOCDO ?? "").trim() !== obFilterTocDo) {
+        return false;
+      }
+      if (obFilterTenDt !== "ALL" && String(row.ten_dt ?? row.TEN_DT ?? "").trim() !== obFilterTenDt) {
+        return false;
+      }
       if (q) {
-        const hay = `${row.ma_tb || ""} ${row.ten_tb || ""} ${row.so_dt || ""} ${row.so_dt2 || ""}`.toLowerCase();
+        const hay = `${row.ma_tb || ""} ${row.ten_tb ?? row.TEN_TB ?? ""} ${row.so_dt || ""} ${row.so_dt2 || ""} ${row.diachi_ld ?? row.DIACHI_LD ?? ""} ${row.tram_vt ?? row.TRAM_VT ?? ""} ${row.loaihinh_tb ?? row.LOAIHINH_TB ?? ""} ${row.tocdo ?? row.TOCDO ?? ""} ${row.ten_dt ?? row.TEN_DT ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
+    const isFiltered = obFilterStatus !== "ALL" || obFilterTable !== "ALL" || obFilterTram !== "ALL" || obFilterLoaiHinh !== "ALL" || obFilterTocDo !== "ALL" || obFilterTenDt !== "ALL" || q !== "";
     if (summaryEl) {
-      const isFiltered = obFilterStatus !== "ALL" || obFilterTable !== "ALL" || q !== "";
       summaryEl.innerHTML = isFiltered
         ? `Hiển thị <strong>${filtered.length}</strong> / <strong>${assignedSurveys.length}</strong> bản ghi`
         : `Tổng: <strong>${assignedSurveys.length}</strong> bản ghi`;
+    }
+    const clearFiltersBtn = document.getElementById("pan-ob-clear-filters");
+    if (clearFiltersBtn) {
+      clearFiltersBtn.style.display = isFiltered ? "inline-flex" : "none";
     }
 
     if (filtered.length === 0) {
@@ -900,6 +941,12 @@
       const dupClass = dupColorIdx !== undefined ? `pan-ob-dup-${dupColorIdx}` : "";
       const validityInfo = getRemainingValidityInfo(row, nowMs);
       const ngayHtText = formatNgayHtDisplay(row);
+      const tenTb = String(row.ten_tb ?? row.TEN_TB ?? "").trim();
+      const loaiHinhTb = String(row.loaihinh_tb ?? row.LOAIHINH_TB ?? "").trim();
+      const tocDo = String(row.tocdo ?? row.TOCDO ?? "").trim();
+      const tramVt = String(row.tram_vt ?? row.TRAM_VT ?? "").trim();
+      const tenDt = String(row.ten_dt ?? row.TEN_DT ?? "").trim();
+      const diaChiLd = String(row.diachi_ld ?? row.DIACHI_LD ?? "").trim();
       const sourceLabel = row.source_table === "khao_sat_bh" ? "Báo hỏng" : "Lắp mới";
       const sourceCls = row.source_table === "khao_sat_bh" ? "pan-ob-source-bh" : "pan-ob-source-ks";
       const currentStatus = row.trang_thai || "Chưa gọi";
@@ -907,11 +954,13 @@
         ? OB_STATUS_OPTIONS
         : [{ value: currentStatus, label: currentStatus }, ...OB_STATUS_OPTIONS];
 
+      const hasMeta = loaiHinhTb || tocDo || tramVt || tenDt || diaChiLd;
+
       return `
         <div class="pan-ob-card ${dupClass} ${isChuyenMang ? "is-chuyenmang" : ""} ${isActive ? "is-active" : ""}" data-ob-idx="${index}" data-id="${escapeHtmlSafe(row.id)}" data-table="${escapeHtmlSafe(row.source_table)}">
           <div class="pan-ob-card-top">
-            <div class="pan-ob-title" title="${escapeHtmlSafe(row.ten_tb || "")}">
-              ${escapeHtmlSafe(row.ma_tb || "(Chưa có mã)")} — ${escapeHtmlSafe(row.ten_tb || "Khách hàng")}
+            <div class="pan-ob-title" title="${escapeHtmlSafe(tenTb)}">
+              ${escapeHtmlSafe(row.ma_tb || "(Chưa có mã)")} — ${escapeHtmlSafe(tenTb || "Khách hàng")}
             </div>
             <div class="pan-ob-badges">
               ${ngayHtText ? `<span class="pan-ob-ngay-yc" title="Ngày hoàn thành: ${escapeHtmlSafe(String(row.ngay_ht ?? row.NGAY_HT ?? row.ngay_yc ?? row.NGAY_YC ?? ""))}">🕒 ${escapeHtmlSafe(ngayHtText)}</span>` : ""}
@@ -921,6 +970,19 @@
               <span class="pan-ob-source-badge ${sourceCls}">${sourceLabel}</span>
             </div>
           </div>
+          ${hasMeta ? `
+          <div class="pan-ob-meta">
+            ${(loaiHinhTb || tocDo || tramVt || tenDt) ? `
+              <div class="pan-ob-meta-tags">
+                ${loaiHinhTb ? `<span class="pan-ob-meta-tag" title="Loại hình TB">📡 ${escapeHtmlSafe(loaiHinhTb)}</span>` : ""}
+                ${tocDo ? `<span class="pan-ob-meta-tag" title="Tốc độ">⚡ ${escapeHtmlSafe(tocDo)}</span>` : ""}
+                ${tramVt ? `<span class="pan-ob-meta-tag" title="Trạm VT">🏢 ${escapeHtmlSafe(tramVt)}</span>` : ""}
+                ${tenDt ? `<span class="pan-ob-meta-tag" title="Đối tượng">👤 ${escapeHtmlSafe(tenDt)}</span>` : ""}
+              </div>
+            ` : ""}
+            ${diaChiLd ? `<div class="pan-ob-meta-addr" title="Địa chỉ lắp đặt: ${escapeHtmlSafe(diaChiLd)}">📍 ${escapeHtmlSafe(diaChiLd)}</div>` : ""}
+          </div>
+          ` : ""}
           <div class="pan-ob-card-bottom">
             <div class="pan-ob-phones">
               ${row.so_dt ? `<button type="button" class="pan-ob-phone-btn" data-phone="${escapeHtmlSafe(row.so_dt)}" title="Dán SO_DT vào ô Điện thoại khách hàng">📞 ${escapeHtmlSafe(row.so_dt)}</button>` : ""}
@@ -1312,11 +1374,22 @@
                 <option value="khao_sat" ${obFilterTable === "khao_sat" ? "selected" : ""}>Lắp mới</option>
                 <option value="khao_sat_bh" ${obFilterTable === "khao_sat_bh" ? "selected" : ""}>Báo hỏng</option>
               </select>
-              <input type="text" class="pan-form-input" id="pan-ob-search" value="${escapeHtmlSafe(obFilterQuery)}" placeholder="Tìm nhanh theo SĐT, Mã TB hoặc Tên KH...">
+              <input type="text" class="pan-form-input" id="pan-ob-search" value="${escapeHtmlSafe(obFilterQuery)}" placeholder="Tìm SĐT, Mã TB, Tên TB, Địa chỉ...">
+              <button type="button" class="pan-btn-secondary pan-ob-filter-toggle-btn ${obShowExtraFilters ? "is-open" : ""}" id="pan-ob-toggle-filters" title="Mở/Đóng bộ lọc Trạm VT, Loại hình, Tốc độ, Đối tượng">🎛️ Lọc thêm</button>
+            </div>
+
+            <div class="pan-ob-extra-filters" id="pan-ob-extra-filters" style="display: ${obShowExtraFilters ? "grid" : "none"};">
+              <select class="pan-form-select" id="pan-ob-tram" title="Lọc theo Trạm VT"><option value="ALL">Tất cả Trạm VT</option></select>
+              <select class="pan-form-select" id="pan-ob-loaihinh" title="Lọc theo Loại hình TB"><option value="ALL">Tất cả Loại hình</option></select>
+              <select class="pan-form-select" id="pan-ob-tocdo" title="Lọc theo Tốc độ"><option value="ALL">Tất cả Tốc độ</option></select>
+              <select class="pan-form-select" id="pan-ob-tendt" title="Lọc theo Đối tượng"><option value="ALL">Tất cả Đối tượng</option></select>
             </div>
 
             <div class="pan-ob-summary-row">
-              <div class="pan-ob-summary" id="pan-ob-summary">Tổng: <strong>0</strong> bản ghi</div>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <div class="pan-ob-summary" id="pan-ob-summary">Tổng: <strong>0</strong> bản ghi</div>
+                <button type="button" class="pan-ob-clear-btn" id="pan-ob-clear-filters" style="display: none;" title="Xóa toàn bộ bộ lọc">✕ Xóa lọc</button>
+              </div>
               <label class="pan-ob-eyebeam-toggle" title="Tự động mở EyeBeam quay số khi nhấn SĐT">
                 <input type="checkbox" id="pan-ob-eyebeam" ${obEyebeamEnabled ? "checked" : ""}>
                 <span>📞 Gọi EyeBeam</span>
@@ -1533,6 +1606,50 @@
 
         document.getElementById("pan-ob-search")?.addEventListener("input", (e) => {
           obFilterQuery = e.target.value || "";
+          renderAssignedSurveysList();
+        });
+
+        document.getElementById("pan-ob-toggle-filters")?.addEventListener("click", (e) => {
+          obShowExtraFilters = !obShowExtraFilters;
+          const wrap = document.getElementById("pan-ob-extra-filters");
+          if (wrap) wrap.style.display = obShowExtraFilters ? "grid" : "none";
+          e.currentTarget.classList.toggle("is-open", obShowExtraFilters);
+        });
+
+        document.getElementById("pan-ob-tram")?.addEventListener("change", (e) => {
+          obFilterTram = e.target.value || "ALL";
+          renderAssignedSurveysList();
+        });
+
+        document.getElementById("pan-ob-loaihinh")?.addEventListener("change", (e) => {
+          obFilterLoaiHinh = e.target.value || "ALL";
+          renderAssignedSurveysList();
+        });
+
+        document.getElementById("pan-ob-tocdo")?.addEventListener("change", (e) => {
+          obFilterTocDo = e.target.value || "ALL";
+          renderAssignedSurveysList();
+        });
+
+        document.getElementById("pan-ob-tendt")?.addEventListener("change", (e) => {
+          obFilterTenDt = e.target.value || "ALL";
+          renderAssignedSurveysList();
+        });
+
+        document.getElementById("pan-ob-clear-filters")?.addEventListener("click", () => {
+          obFilterStatus = "ALL";
+          obFilterTable = "ALL";
+          obFilterTram = "ALL";
+          obFilterLoaiHinh = "ALL";
+          obFilterTocDo = "ALL";
+          obFilterTenDt = "ALL";
+          obFilterQuery = "";
+          const statusSel = document.getElementById("pan-ob-status");
+          const tableSel = document.getElementById("pan-ob-table");
+          const searchInp = document.getElementById("pan-ob-search");
+          if (statusSel) statusSel.value = "ALL";
+          if (tableSel) tableSel.value = "ALL";
+          if (searchInp) searchInp.value = "";
           renderAssignedSurveysList();
         });
 
