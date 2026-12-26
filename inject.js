@@ -144,5 +144,22 @@
     setTimeout(scanStorageForToken, 1000);
     setInterval(scanStorageForToken, 5000);
   }
+
+  // 4. Lắng nghe lệnh mở form Khảo sát trực tiếp trong Main World của OneBSS
+  window.addEventListener("message", (event) => {
+    if (event.data?.source !== "ONEBSS_PAN_CONTENT") return;
+    if (event.data.type === "ONEBSS_OPEN_KHAO_SAT") {
+      try {
+        const iconEl = document.querySelector(".business_chart-pie-36");
+        const anchorBtn = iconEl?.closest("a, button") || Array.from(document.querySelectorAll(".list-actions-top a, .list-actions-top button, a, button")).find((el) => {
+          const txt = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+          return txt === "khảo sát";
+        });
+        if (anchorBtn && typeof anchorBtn.click === "function") {
+          anchorBtn.click();
+        }
+      } catch {}
+    }
+  });
 })();
 

@@ -84,6 +84,41 @@
     }
   }
 
+  // Kiểm tra xem có đang ở trang DSKhachHangKS trên OneBSS không
+  function isDsKhachHangKsPage() {
+    try {
+      if (!isOneBssPage()) return false;
+      const fullUrl = ((window.location.href || "") + (window.location.hash || "")).toLowerCase();
+      return fullUrl.includes("dskhachhangks");
+    } catch {
+      return false;
+    }
+  }
+
+  // Trích xuất username đang đăng nhập trên OneBSS (ví dụ: trinhbh.nan)
+  function extractOneBssUsername() {
+    try {
+      const bodyText = document.body?.innerText || "";
+      const footerMatch = bodyText.match(/User:\s*(?:[A-Z0-9_]+\s*-\s*)?([a-zA-Z0-9._-]+)/i);
+      if (footerMatch && footerMatch[1]) {
+        return footerMatch[1].trim();
+      }
+      const headerMatch = bodyText.match(/[A-Z]{2,5}\s*-\s*([a-zA-Z0-9._-]+)\s*\(Đăng xuất\)/i);
+      if (headerMatch && headerMatch[1]) {
+        return headerMatch[1].trim();
+      }
+    } catch {}
+    return "";
+  }
+
+  function getTodayIsoDate() {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
   // Kiểm tra xem có đang ở trang outbound-auto.vnpt.vn không
   function isOutboundAutoPage() {
     try {
@@ -351,6 +386,643 @@
     }
   });
 
+  // =====================================================================
+  // TÍNH NĂNG DS PHÂN CÔNG OB TRÊN TRANG DSKhachHangKS
+  // =====================================================================
+  const OB_STATUS_OPTIONS = [
+    { value: "Chưa gọi", label: "Chưa gọi" },
+    { value: "HL", label: "HL - Hài lòng" },
+    { value: "KHL", label: "KHL - Không hài lòng" },
+    { value: "KTC", label: "KTC - Không thành công" },
+    { value: "KTM", label: "KTM - Không trả lời" },
+    { value: "LOI", label: "LOI - Hẹn gọi lại" }
+  ];
+  let activeWidgetTab = isDsKhachHangKsPage() ? "ob" : "pan";
+  let assignedSurveys = [];
+  let assignedSurveysLoading = false;
+  let assignedSurveysError = "";
+  let assignedSurveysLoadedOnce = false;
+  let obFilterDate = getTodayIsoDate();
+  let obFilterStatus = "ALL";
+  let obFilterTable = "ALL";
+  let obFilterQuery = "";
+  let obCustomNguoiGoi = "";
+  let obEyebeamEnabled = true;
+  let activeSurveyRow = null;
+
+  (async function loadObEyebeamSetting() {
+    try {
+      const storage = await chrome.storage.local.get(["pan_ob_eyebeam_enabled"]);
+      if (typeof storage?.pan_ob_eyebeam_enabled === "boolean") {
+        obEyebeamEnabled = storage.pan_ob_eyebeam_enabled;
+      }
+    } catch {}
+  })();
+
+  function fallbackCopySilent(text) {
+    const val = String(text || "").trim();
+    if (!val) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).catch(() => {});
+      }
+    } catch {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = val;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch {}
+  }
+
+  function triggerEyeBeamCall(phone) {
+    const cleanPhone = String(phone || "").trim();
+    if (!cleanPhone) return;
+    fallbackCopySilent(cleanPhone);
+    if (obEyebeamEnabled || window.callToEnable === 1) {
+      const callLink = document.createElement("a");
+      callLink.href = "eyebeam:" + cleanPhone;
+      callLink.style.display = "none";
+      document.body.appendChild(callLink);
+      callLink.click();
+      document.body.removeChild(callLink);
+    } else {
+      showToast(`Đã copy số ĐT ${cleanPhone} vào Clipboard`, "info", 2500);
+    }
+  }
+
+  function getEffectiveNguoiGoi() {
+    return (obCustomNguoiGoi || "").trim() || extractOneBssUsername();
+  }
+
+  function escapeHtmlSafe(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function findOneBssPhoneFilterInput() {
+    // 1. Tìm theo cột "Điện thoại kh..." trong bảng Danh sách phiếu yêu cầu
+    const tables = Array.from(document.querySelectorAll("table"));
+    for (const table of tables) {
+      const headerCells = Array.from(table.querySelectorAll("thead th, thead td, .e-headercell"));
+      const phoneColIdx = headerCells.findIndex((cell) => {
+        const txt = (cell.innerText || cell.textContent || "").toLowerCase();
+        return txt.includes("điện thoại kh") || txt.includes("điện thoại khách hàng") || txt.includes("số đt");
+      });
+      if (phoneColIdx >= 0) {
+        // Tìm ô input ở dòng filterbar bên dưới hoặc trong cùng header
+        const filterRow = table.querySelector("thead tr.e-filterbar, thead tr:nth-child(2)");
+        if (filterRow) {
+          const filterCells = Array.from(filterRow.children);
+          const targetCell = filterCells[phoneColIdx];
+          const inputInCell = targetCell?.querySelector("input");
+          if (inputInCell) return inputInCell;
+        }
+        const inputInHeader = headerCells[phoneColIdx]?.querySelector("input");
+        if (inputInHeader) return inputInHeader;
+      }
+    }
+
+    // 2. Tìm theo label / placeholder / aria-label trên form
+    const allInputs = Array.from(document.querySelectorAll("input[type='text'], input:not([type])"));
+    for (const inp of allInputs) {
+      if (inp.closest("#onebss-pan-assistant-root")) continue;
+      const meta = `${inp.placeholder || ""} ${inp.getAttribute("aria-label") || ""} ${inp.name || ""} ${inp.id || ""}`.toLowerCase();
+      if (meta.includes("điện thoại khách hàng") || meta.includes("dien_thoai") || meta.includes("so_dt")) {
+        return inp;
+      }
+    }
+    return null;
+  }
+
+  function pastePhoneIntoOneBssSearch(phone) {
+    const cleanPhone = String(phone || "").trim();
+    if (!cleanPhone) {
+      showToast("⚠️ Thuê bao không có số điện thoại để dán!", "warning");
+      return false;
+    }
+
+    const inputEl = findOneBssPhoneFilterInput();
+    if (!inputEl) {
+      try {
+        navigator.clipboard?.writeText(cleanPhone);
+      } catch {}
+      showToast(`⚠️ Không tìm thấy ô 'Điện thoại khách hàng' trên trang. Đã copy ${cleanPhone}!`, "warning", 5000);
+      return false;
+    }
+
+    try {
+      inputEl.focus();
+      const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+      if (nativeSetter) {
+        nativeSetter.call(inputEl, cleanPhone);
+      } else {
+        inputEl.value = cleanPhone;
+      }
+      inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+      inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+
+      ["keydown", "keypress", "keyup"].forEach((evName) => {
+        inputEl.dispatchEvent(new KeyboardEvent(evName, {
+          key: "Enter",
+          code: "Enter",
+          keyCode: 13,
+          which: 13,
+          bubbles: true,
+          cancelable: true
+        }));
+      });
+      showToast(`🔍 Đã dán ${cleanPhone} vào ô 'Điện thoại khách hàng' và kích hoạt tìm kiếm!`, "success", 3500);
+      findAndClickKhaoSatButton(inputEl, cleanPhone);
+      return true;
+    } catch (err) {
+      showToast(`❌ Lỗi khi dán số điện thoại: ${err.message}`, "error");
+      return false;
+    }
+  }
+
+  function findAndClickKhaoSatButton(filterInputEl, cleanPhone) {
+    const tailDigits = String(cleanPhone || "").replace(/\D/g, "").slice(-8);
+    const gridRoot = filterInputEl?.closest(".e-grid") ||
+      filterInputEl?.closest(".table-responsive, .box-body, .grid-ext") ||
+      filterInputEl?.closest("table");
+    let attempts = 0;
+    const maxAttempts = 12; // tối đa ~2.4s (mỗi 200ms)
+
+    const isElVisible = (el) => Boolean(el && el.getClientRects && el.getClientRects().length > 0);
+
+    const trySelectAndOpen = () => {
+      attempts += 1;
+      try {
+        let matchedRow = null;
+        const searchScopes = [];
+        if (gridRoot) searchScopes.push(gridRoot);
+        if (gridRoot && gridRoot.tagName === "TABLE" && gridRoot.parentElement?.parentElement) {
+          searchScopes.push(gridRoot.parentElement.parentElement);
+        }
+
+        for (const scope of searchScopes) {
+          const contentRows = Array.from(
+            scope.querySelectorAll(".e-gridcontent tbody tr, .e-content tbody tr, tbody tr")
+          ).filter((tr) => {
+            if (tr.closest(".e-gridheader")) return false;
+            if (tr.classList.contains("e-emptyrow")) return false;
+            if (!isElVisible(tr)) return false;
+            const txt = (tr.innerText || "").trim().toLowerCase();
+            return txt !== "" && !txt.includes("không có bản ghi") && !txt.includes("no records");
+          });
+
+          matchedRow = contentRows.find((tr) => {
+            if (!tailDigits) return true;
+            const digitsInRow = (tr.innerText || "").replace(/\D/g, "");
+            return digitsInRow.includes(tailDigits);
+          }) || null;
+
+          if (matchedRow) break;
+        }
+
+        if (!matchedRow) {
+          if (attempts < maxAttempts) {
+            setTimeout(trySelectAndOpen, 200);
+          } else {
+            showToast(`⚠️ Đã lọc theo ${cleanPhone} nhưng chưa thấy dòng khớp để mở Khảo sát.`, "warning", 4000);
+          }
+          return;
+        }
+
+        const cells = Array.from(matchedRow.querySelectorAll("td"));
+        const dataCell = cells.find((td) => (td.innerText || "").trim() !== "") || cells[0] || matchedRow;
+        [matchedRow, dataCell].forEach((target) => {
+          ["mousedown", "mouseup", "click"].forEach((ev) => {
+            target.dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true, view: window }));
+          });
+        });
+        if (typeof dataCell.click === "function") dataCell.click();
+
+        setTimeout(() => {
+          const khaoSatExists = Boolean(
+            document.querySelector(".business_chart-pie-36")?.closest("a, button") ||
+            Array.from(document.querySelectorAll(".list-actions-top a, .list-actions-top button, a, button")).find((el) => {
+              if (el.closest("#onebss-pan-assistant-root")) return false;
+              if (!isElVisible(el)) return false;
+              const txt = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+              return txt === "khảo sát";
+            })
+          );
+
+          if (khaoSatExists) {
+            window.postMessage({
+              source: "ONEBSS_PAN_CONTENT",
+              type: "ONEBSS_OPEN_KHAO_SAT"
+            }, "*");
+            showToast("📋 Đang mở form Khảo sát!", "info", 2000);
+          } else {
+            showToast("⚠️ Không tìm thấy nút 'Khảo sát' trên thanh công cụ OneBSS.", "warning", 4000);
+          }
+        }, 300);
+      } catch (err) {
+        console.warn("[PAN OB] Lỗi tự động mở Khảo sát:", err);
+      }
+    };
+
+    setTimeout(trySelectAndOpen, 250);
+  }
+
+  async function fetchAssignedSurveys() {
+    const nguoiGoi = getEffectiveNguoiGoi();
+    if (!nguoiGoi) {
+      assignedSurveysError = "Vui lòng nhập tên tài khoản người gọi (NGUOI_GOI) hoặc đăng nhập OneBSS.";
+      renderAssignedSurveysList();
+      return;
+    }
+
+    assignedSurveysLoading = true;
+    assignedSurveysError = "";
+    renderAssignedSurveysList();
+
+    try {
+      const res = await chrome.runtime.sendMessage({
+        action: "FETCH_ASSIGNED_SURVEYS",
+        payload: {
+          nguoi_goi: nguoiGoi,
+          ngay_giao: obFilterDate
+        }
+      });
+      assignedSurveysLoading = false;
+      assignedSurveysLoadedOnce = true;
+
+      if (res && res.success) {
+        assignedSurveys = Array.isArray(res.data) ? res.data : [];
+      } else {
+        assignedSurveysError = res?.error || "Không thể tải danh sách phân công OB.";
+      }
+    } catch (err) {
+      assignedSurveysLoading = false;
+      assignedSurveysError = `Lỗi kết nối Extension: ${err.message}`;
+    }
+    renderAssignedSurveysList();
+  }
+
+  async function updateSurveyRowStatus(row, newStatus, isAuto = false) {
+    if (!row || !row.id || !row.source_table) return;
+    const nguoiGoi = getEffectiveNguoiGoi();
+    const noteText = String(row.ghi_chu ?? row.GHI_CHU ?? "").trim();
+    try {
+      const res = await chrome.runtime.sendMessage({
+        action: "UPDATE_SURVEY_STATUS",
+        payload: {
+          id: row.id,
+          source_table: row.source_table,
+          nguoi_goi: nguoiGoi,
+          trang_thai: newStatus,
+          so_dt_da_goi: row.so_dt_da_goi || row.so_dt || row.so_dt2 || "",
+          ghi_chu: noteText
+        }
+      });
+      if (res && res.success) {
+        const idx = assignedSurveys.findIndex(
+          (item) => String(item.id) === String(row.id) && item.source_table === row.source_table
+        );
+        if (idx >= 0) {
+          assignedSurveys[idx].trang_thai = newStatus;
+          assignedSurveys[idx].ghi_chu = noteText;
+          assignedSurveys[idx].GHI_CHU = noteText;
+        }
+        renderAssignedSurveysList();
+        const prefix = isAuto ? "🤖 Tự động cập nhật" : "✅ Đã cập nhật";
+        const sourceDisplay = row.source_table === "khao_sat_bh" ? "Báo hỏng" : "Lắp mới";
+        const statusDisplay = newStatus === "LOI" ? "Hẹn gọi lại" : newStatus;
+        showToast(`${prefix} "${statusDisplay}" (${sourceDisplay})!`, "success", 3500);
+      } else {
+        showToast(`❌ ${res?.error || "Cập nhật trạng thái thất bại."}`, "error", 5000);
+      }
+    } catch (err) {
+      showToast(`❌ Lỗi cập nhật trạng thái: ${err.message}`, "error", 5000);
+    }
+  }
+
+  function parseNgayHtMs(row) {
+    const raw = row?.ngay_ht ?? row?.NGAY_HT ?? row?.ngay_yc ?? row?.NGAY_YC;
+    if (!raw) return null;
+    if (typeof raw === "number" && Number.isFinite(raw)) {
+      return raw > 1e12 ? raw : raw * 1000;
+    }
+    const str = String(raw).trim();
+    if (!str) return null;
+
+    // Hỗ trợ DD/MM/YYYY HH:mm(:ss)
+    const vnMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
+    if (vnMatch) {
+      const [, dd, mm, yyyy, hh = "0", mi = "0", ss = "0"] = vnMatch;
+      const d = new Date(Number(yyyy), Number(mm) - 1, Number(dd), Number(hh), Number(mi), Number(ss));
+      return Number.isNaN(d.getTime()) ? null : d.getTime();
+    }
+
+    const normalized = str.includes(" ") && !str.includes("T") ? str.replace(" ", "T") : str;
+    const parsed = Date.parse(normalized);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+
+  function formatNgayHtDisplay(row) {
+    const ngayHtMs = parseNgayHtMs(row);
+    if (ngayHtMs !== null) {
+      const d = new Date(ngayHtMs);
+      const pad2 = (n) => String(n).padStart(2, "0");
+      return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+    const raw = String(row?.ngay_ht ?? row?.NGAY_HT ?? row?.ngay_yc ?? row?.NGAY_YC ?? "").trim();
+    return raw;
+  }
+
+  function getRemainingValidityInfo(row, nowMs = Date.now()) {
+    const ngayHtMs = parseNgayHtMs(row);
+    if (ngayHtMs === null) return null;
+
+    const limitMs = 48 * 3600 * 1000;
+    const elapsedMs = nowMs - ngayHtMs;
+    const remainingMs = limitMs - elapsedMs;
+    const rawDisplay = String(row?.ngay_ht ?? row?.NGAY_HT ?? row?.ngay_yc ?? row?.NGAY_YC ?? "");
+
+    if (remainingMs <= 0) {
+      return {
+        expired: true,
+        cls: "is-expired",
+        label: "⛔ Hết hiệu lực",
+        title: `Ngày HT: ${rawDisplay} (đã quá 48h)`
+      };
+    }
+
+    const totalMinutes = Math.floor(remainingMs / 60000);
+    const hours = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const cls = hours < 4 ? "is-warn" : "is-ok";
+
+    return {
+      expired: false,
+      cls,
+      label: `⏳ Còn ${pad2(hours)}g ${pad2(mins)}p`,
+      title: `Ngày HT: ${rawDisplay} — Thời gian còn hiệu lực để thực hiện`
+    };
+  }
+
+  function renderAssignedSurveysList() {
+    const countEl = document.getElementById("pan-ob-count");
+    if (countEl) {
+      countEl.textContent = String(assignedSurveys.length);
+    }
+    const listWrap = document.getElementById("pan-ob-list");
+    if (!listWrap) return;
+
+    const summaryEl = document.getElementById("pan-ob-summary");
+    if (assignedSurveysLoading) {
+      if (summaryEl) summaryEl.textContent = "Đang tải danh sách...";
+      listWrap.innerHTML = `<div class="pan-ob-empty">⏳ Đang tải danh sách phân công OB...</div>`;
+      return;
+    }
+
+    if (assignedSurveysError) {
+      if (summaryEl) summaryEl.textContent = "Lỗi tải dữ liệu";
+      listWrap.innerHTML = `<div class="pan-ob-empty" style="color: #b91c1c; border-color: #fca5a5; background: #fef2f2;">❌ ${escapeHtmlSafe(assignedSurveysError)}</div>`;
+      return;
+    }
+
+    const q = obFilterQuery.trim().toLowerCase();
+    const filtered = assignedSurveys.filter((row) => {
+      const rowStatus = String(row.trang_thai || "Chưa gọi");
+      if (obFilterStatus !== "ALL" && rowStatus !== obFilterStatus) {
+        return false;
+      }
+      const rowTable = row.source_table === "khao_sat_bh" ? "khao_sat_bh" : "khao_sat";
+      if (obFilterTable !== "ALL" && rowTable !== obFilterTable) {
+        return false;
+      }
+      if (q) {
+        const hay = `${row.ma_tb || ""} ${row.ten_tb || ""} ${row.so_dt || ""} ${row.so_dt2 || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (summaryEl) {
+      const isFiltered = obFilterStatus !== "ALL" || obFilterTable !== "ALL" || q !== "";
+      summaryEl.innerHTML = isFiltered
+        ? `Hiển thị <strong>${filtered.length}</strong> / <strong>${assignedSurveys.length}</strong> bản ghi`
+        : `Tổng: <strong>${assignedSurveys.length}</strong> bản ghi`;
+    }
+
+    if (filtered.length === 0) {
+      listWrap.innerHTML = `<div class="pan-ob-empty">Không có thuê bao phân công OB phù hợp trong ngày ${escapeHtmlSafe(obFilterDate)}.</div>`;
+      return;
+    }
+
+    // Gom nhóm theo SO_DT và sắp xếp tăng dần theo ngay_ht (cùng SO_DT vẫn đứng cạnh nhau)
+    const phoneGroupHasUncalled = new Map();
+    const phoneGroupMinNgayHt = new Map();
+    filtered.forEach((row) => {
+      const pKey = normalizePhone(row.so_dt) || "";
+      if (!pKey) return;
+      const isUncalled = !row.trang_thai || row.trang_thai === "Chưa gọi";
+      if (isUncalled) {
+        phoneGroupHasUncalled.set(pKey, true);
+      } else if (!phoneGroupHasUncalled.has(pKey)) {
+        phoneGroupHasUncalled.set(pKey, false);
+      }
+
+      const htMs = parseNgayHtMs(row);
+      const curMin = phoneGroupMinNgayHt.has(pKey) ? phoneGroupMinNgayHt.get(pKey) : Infinity;
+      if (htMs !== null && htMs < curMin) {
+        phoneGroupMinNgayHt.set(pKey, htMs);
+      } else if (!phoneGroupMinNgayHt.has(pKey)) {
+        phoneGroupMinNgayHt.set(pKey, Infinity);
+      }
+    });
+
+    filtered.sort((a, b) => {
+      const pA = normalizePhone(a.so_dt) || "";
+      const pB = normalizePhone(b.so_dt) || "";
+      const gUncalledA = pA ? (phoneGroupHasUncalled.get(pA) ? 0 : 1) : ((!a.trang_thai || a.trang_thai === "Chưa gọi") ? 0 : 1);
+      const gUncalledB = pB ? (phoneGroupHasUncalled.get(pB) ? 0 : 1) : ((!b.trang_thai || b.trang_thai === "Chưa gọi") ? 0 : 1);
+      if (gUncalledA !== gUncalledB) return gUncalledA - gUncalledB;
+
+      const rHtA = parseNgayHtMs(a) ?? Infinity;
+      const rHtB = parseNgayHtMs(b) ?? Infinity;
+      const gHtA = pA ? (phoneGroupMinNgayHt.get(pA) ?? Infinity) : rHtA;
+      const gHtB = pB ? (phoneGroupMinNgayHt.get(pB) ?? Infinity) : rHtB;
+      if (gHtA !== gHtB) return gHtA - gHtB;
+
+      const keyA = pA || "\uffff";
+      const keyB = pB || "\uffff";
+      if (keyA !== keyB) return keyA.localeCompare(keyB);
+
+      const rUncalledA = (!a.trang_thai || a.trang_thai === "Chưa gọi") ? 0 : 1;
+      const rUncalledB = (!b.trang_thai || b.trang_thai === "Chưa gọi") ? 0 : 1;
+      if (rUncalledA !== rUncalledB) return rUncalledA - rUncalledB;
+
+      return rHtA - rHtB;
+    });
+
+    // Đếm số lượng dòng trùng SO_DT để tô màu nhóm giống nhau
+    const phoneCountMap = new Map();
+    filtered.forEach((row) => {
+      const pKey = normalizePhone(row.so_dt) || "";
+      if (!pKey) return;
+      phoneCountMap.set(pKey, (phoneCountMap.get(pKey) || 0) + 1);
+    });
+    const phoneGroupColorMap = new Map();
+    let nextDupColorIdx = 0;
+    filtered.forEach((row) => {
+      const pKey = normalizePhone(row.so_dt) || "";
+      if (pKey && (phoneCountMap.get(pKey) || 0) >= 2 && !phoneGroupColorMap.has(pKey)) {
+        phoneGroupColorMap.set(pKey, nextDupColorIdx % 6);
+        nextDupColorIdx += 1;
+      }
+    });
+
+    const nowMs = Date.now();
+    listWrap.innerHTML = filtered.map((row, index) => {
+      const isActive = activeSurveyRow &&
+        String(activeSurveyRow.id) === String(row.id) &&
+        activeSurveyRow.source_table === row.source_table;
+      const chuyenMangVal = String(row.chuyenmang ?? row.CHUYENMANG ?? "").trim();
+      const isChuyenMang = chuyenMangVal !== "" && chuyenMangVal !== "0" && chuyenMangVal.toLowerCase() !== "null";
+      const pKey = normalizePhone(row.so_dt) || "";
+      const dupCount = pKey ? (phoneCountMap.get(pKey) || 0) : 0;
+      const dupColorIdx = dupCount >= 2 ? phoneGroupColorMap.get(pKey) : undefined;
+      const dupClass = dupColorIdx !== undefined ? `pan-ob-dup-${dupColorIdx}` : "";
+      const validityInfo = getRemainingValidityInfo(row, nowMs);
+      const ngayHtText = formatNgayHtDisplay(row);
+      const sourceLabel = row.source_table === "khao_sat_bh" ? "Báo hỏng" : "Lắp mới";
+      const sourceCls = row.source_table === "khao_sat_bh" ? "pan-ob-source-bh" : "pan-ob-source-ks";
+      const currentStatus = row.trang_thai || "Chưa gọi";
+      const statusOpts = OB_STATUS_OPTIONS.some((st) => st.value === currentStatus)
+        ? OB_STATUS_OPTIONS
+        : [{ value: currentStatus, label: currentStatus }, ...OB_STATUS_OPTIONS];
+
+      return `
+        <div class="pan-ob-card ${dupClass} ${isChuyenMang ? "is-chuyenmang" : ""} ${isActive ? "is-active" : ""}" data-ob-idx="${index}" data-id="${escapeHtmlSafe(row.id)}" data-table="${escapeHtmlSafe(row.source_table)}">
+          <div class="pan-ob-card-top">
+            <div class="pan-ob-title" title="${escapeHtmlSafe(row.ten_tb || "")}">
+              ${escapeHtmlSafe(row.ma_tb || "(Chưa có mã)")} — ${escapeHtmlSafe(row.ten_tb || "Khách hàng")}
+            </div>
+            <div class="pan-ob-badges">
+              ${ngayHtText ? `<span class="pan-ob-ngay-yc" title="Ngày hoàn thành: ${escapeHtmlSafe(String(row.ngay_ht ?? row.NGAY_HT ?? row.ngay_yc ?? row.NGAY_YC ?? ""))}">🕒 ${escapeHtmlSafe(ngayHtText)}</span>` : ""}
+              ${validityInfo ? `<span class="pan-ob-ttl-badge ${validityInfo.cls}" title="${escapeHtmlSafe(validityInfo.title)}">${escapeHtmlSafe(validityInfo.label)}</span>` : ""}
+              ${dupCount >= 2 ? `<span class="pan-ob-dup-badge pan-ob-dup-badge-${dupColorIdx}" title="Có ${dupCount} dòng cùng SĐT ${escapeHtmlSafe(row.so_dt || "")}">👥 x${dupCount}</span>` : ""}
+              ${isChuyenMang ? `<span class="pan-ob-chuyenmang-badge" title="Chuyển mạng: ${escapeHtmlSafe(chuyenMangVal)}">🔀 Đối thủ</span>` : ""}
+              <span class="pan-ob-source-badge ${sourceCls}">${sourceLabel}</span>
+            </div>
+          </div>
+          <div class="pan-ob-card-bottom">
+            <div class="pan-ob-phones">
+              ${row.so_dt ? `<button type="button" class="pan-ob-phone-btn" data-phone="${escapeHtmlSafe(row.so_dt)}" title="Dán SO_DT vào ô Điện thoại khách hàng">📞 ${escapeHtmlSafe(row.so_dt)}</button>` : ""}
+              ${row.so_dt2 ? `<button type="button" class="pan-ob-phone-btn" data-phone="${escapeHtmlSafe(row.so_dt2)}" title="Dán SO_DT2 vào ô Điện thoại khách hàng">📱 ${escapeHtmlSafe(row.so_dt2)}</button>` : ""}
+              ${(!row.so_dt && !row.so_dt2) ? `<span style="font-size: 11px; color: #94a3b8;">Không có SĐT</span>` : ""}
+            </div>
+            <select class="pan-ob-status-select" data-id="${escapeHtmlSafe(row.id)}" data-table="${escapeHtmlSafe(row.source_table)}" title="Cập nhật kết quả khảo sát (KET_QUA)">
+              ${statusOpts.map((st) => `<option value="${escapeHtmlSafe(st.value)}" ${st.value === currentStatus ? "selected" : ""}>${escapeHtmlSafe(st.label)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="pan-ob-quick-actions">
+            ${[
+              { code: "HL", label: "HL" },
+              { code: "KHL", label: "KHL" },
+              { code: "KTC", label: "KTC" },
+              { code: "KTM", label: "KTM" },
+              { code: "LOI", label: "Hẹn gọi lại" }
+            ].map((btn) => `
+              <button type="button" class="pan-ob-quick-btn ${currentStatus === btn.code ? "is-selected" : ""}" data-status="${btn.code}" title="Cập nhật nhanh KET_QUA = ${btn.label}">
+                ${btn.label}
+              </button>
+            `).join("")}
+          </div>
+          <div class="pan-ob-note-row">
+            <input type="text" class="pan-ob-note-input" value="${escapeHtmlSafe(row.ghi_chu ?? row.GHI_CHU ?? "")}" placeholder="Nhập ghi chú...">
+            <button type="button" class="pan-ob-note-save-btn" title="Lưu ghi chú">💾</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    // Gắn sự kiện click từng thẻ và nút SĐT
+    listWrap.querySelectorAll(".pan-ob-card").forEach((cardEl) => {
+      const id = cardEl.dataset.id;
+      const table = cardEl.dataset.table;
+      const rowObj = assignedSurveys.find((r) => String(r.id) === String(id) && r.source_table === table);
+      if (!rowObj) return;
+
+      const noteInput = cardEl.querySelector(".pan-ob-note-input");
+      const noteSaveBtn = cardEl.querySelector(".pan-ob-note-save-btn");
+      noteInput?.addEventListener("click", (e) => e.stopPropagation());
+      noteInput?.addEventListener("input", (e) => {
+        rowObj.ghi_chu = e.target.value;
+      });
+      noteInput?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          rowObj.ghi_chu = noteInput.value;
+          activeSurveyRow = { ...rowObj, so_dt_da_goi: rowObj.so_dt || rowObj.so_dt2 || "" };
+          updateSurveyRowStatus(activeSurveyRow, rowObj.trang_thai || "Chưa gọi", false);
+        }
+      });
+      noteSaveBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (noteInput) rowObj.ghi_chu = noteInput.value;
+        activeSurveyRow = { ...rowObj, so_dt_da_goi: rowObj.so_dt || rowObj.so_dt2 || "" };
+        updateSurveyRowStatus(activeSurveyRow, rowObj.trang_thai || "Chưa gọi", false);
+      });
+
+      cardEl.querySelectorAll(".pan-ob-phone-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const chosenPhone = btn.dataset.phone || "";
+          activeSurveyRow = { ...rowObj, so_dt_da_goi: chosenPhone };
+          triggerEyeBeamCall(chosenPhone);
+          pastePhoneIntoOneBssSearch(chosenPhone);
+          renderAssignedSurveysList();
+        });
+      });
+
+      cardEl.querySelectorAll(".pan-ob-quick-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const newStatus = btn.dataset.status || "";
+          if (!newStatus) return;
+          if (noteInput) rowObj.ghi_chu = noteInput.value;
+          activeSurveyRow = { ...rowObj, so_dt_da_goi: rowObj.so_dt || rowObj.so_dt2 || "" };
+          updateSurveyRowStatus(activeSurveyRow, newStatus, false);
+        });
+      });
+
+      const statusSel = cardEl.querySelector(".pan-ob-status-select");
+      statusSel?.addEventListener("click", (e) => e.stopPropagation());
+      statusSel?.addEventListener("change", (e) => {
+        e.stopPropagation();
+        const newStatus = e.target.value;
+        if (noteInput) rowObj.ghi_chu = noteInput.value;
+        activeSurveyRow = { ...rowObj, so_dt_da_goi: rowObj.so_dt || rowObj.so_dt2 || "" };
+        updateSurveyRowStatus(activeSurveyRow, newStatus, false);
+      });
+
+      cardEl.addEventListener("click", () => {
+        const defaultPhone = rowObj.so_dt || rowObj.so_dt2 || "";
+        activeSurveyRow = { ...rowObj, so_dt_da_goi: defaultPhone };
+        triggerEyeBeamCall(defaultPhone);
+        pastePhoneIntoOneBssSearch(defaultPhone);
+        renderAssignedSurveysList();
+      });
+    });
+  }
+
   // 3. Lắng nghe sự kiện click trên các dòng bảng của OneBSS
   document.addEventListener("click", (e) => {
     const row = e.target.closest("tr");
@@ -371,6 +1043,175 @@
   const rootContainer = document.createElement("div");
   rootContainer.id = "onebss-pan-assistant-root";
   document.body.appendChild(rootContainer);
+
+  let widgetRect = { left: null, top: null, width: null, height: null };
+  (async function loadSavedWidgetRect() {
+    try {
+      const storage = await chrome.storage.local.get(["pan_widget_rect"]);
+      if (storage?.pan_widget_rect && typeof storage.pan_widget_rect === "object") {
+        widgetRect = { ...widgetRect, ...storage.pan_widget_rect };
+        if (isPanelExpanded) applyWidgetRect();
+      }
+    } catch {}
+  })();
+
+  function saveWidgetRect() {
+    try {
+      chrome.storage.local.set({ pan_widget_rect: widgetRect }).catch(() => {});
+    } catch {}
+  }
+
+  function applyWidgetRect() {
+    if (!isPanelExpanded) {
+      rootContainer.style.left = "";
+      rootContainer.style.top = "";
+      rootContainer.style.right = "24px";
+      rootContainer.style.bottom = "24px";
+      return;
+    }
+
+    const cardEl = rootContainer.querySelector(".pan-panel-card");
+    if (!cardEl) return;
+
+    const maxW = Math.max(380, window.innerWidth - 16);
+    const maxH = Math.max(320, window.innerHeight - 16);
+    if (widgetRect.width) {
+      cardEl.style.width = `${Math.min(maxW, Math.max(380, widgetRect.width))}px`;
+    }
+    if (widgetRect.height) {
+      cardEl.style.height = `${Math.min(maxH, Math.max(320, widgetRect.height))}px`;
+    }
+
+    if (widgetRect.left !== null && widgetRect.top !== null) {
+      const rect = cardEl.getBoundingClientRect();
+      const clampedLeft = Math.min(Math.max(8, widgetRect.left), Math.max(8, window.innerWidth - rect.width - 8));
+      const clampedTop = Math.min(Math.max(8, widgetRect.top), Math.max(8, window.innerHeight - rect.height - 8));
+      widgetRect.left = clampedLeft;
+      widgetRect.top = clampedTop;
+      rootContainer.style.left = `${clampedLeft}px`;
+      rootContainer.style.top = `${clampedTop}px`;
+      rootContainer.style.right = "auto";
+      rootContainer.style.bottom = "auto";
+    }
+  }
+
+  function setupDragAndResize() {
+    const headerEl = rootContainer.querySelector(".pan-panel-header");
+    const cardEl = rootContainer.querySelector(".pan-panel-card");
+    const resizeEl = document.getElementById("pan-resize-handle");
+    if (!cardEl) return;
+
+    if (headerEl) {
+      headerEl.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || e.target.closest("button, input, select, a")) return;
+        e.preventDefault();
+        const rect = rootContainer.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startLeft = rect.left;
+        const startTop = rect.top;
+
+        const onMouseMove = (ev) => {
+          const cardRect = cardEl.getBoundingClientRect();
+          const nextLeft = Math.min(Math.max(8, startLeft + (ev.clientX - startX)), Math.max(8, window.innerWidth - cardRect.width - 8));
+          const nextTop = Math.min(Math.max(8, startTop + (ev.clientY - startY)), Math.max(8, window.innerHeight - cardRect.height - 8));
+          widgetRect.left = nextLeft;
+          widgetRect.top = nextTop;
+          rootContainer.style.left = `${nextLeft}px`;
+          rootContainer.style.top = `${nextTop}px`;
+          rootContainer.style.right = "auto";
+          rootContainer.style.bottom = "auto";
+        };
+
+        const onMouseUp = () => {
+          document.removeEventListener("mousemove", onMouseMove);
+          document.removeEventListener("mouseup", onMouseUp);
+          saveWidgetRect();
+        };
+
+        document.addEventListener("mousemove", onMouseMove);
+        document.addEventListener("mouseup", onMouseUp);
+      });
+    }
+
+    const resizeHandles = cardEl.querySelectorAll("[data-resize-dir]");
+    resizeHandles.forEach((handleEl) => {
+      handleEl.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const dir = handleEl.dataset.resizeDir || "se";
+        const cardRect = cardEl.getBoundingClientRect();
+        const startLeft = cardRect.left;
+        const startTop = cardRect.top;
+        const startW = cardRect.width;
+        const startH = cardRect.height;
+        const startRight = startLeft + startW;
+        const startBottom = startTop + startH;
+
+        widgetRect.left = startLeft;
+        widgetRect.top = startTop;
+        rootContainer.style.left = `${startLeft}px`;
+        rootContainer.style.top = `${startTop}px`;
+        rootContainer.style.right = "auto";
+        rootContainer.style.bottom = "auto";
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const minW = 380;
+        const minH = 320;
+
+        const onMouseMove = (ev) => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+
+          let nextLeft = startLeft;
+          let nextTop = startTop;
+          let nextW = startW;
+          let nextH = startH;
+
+          if (dir.includes("e")) {
+            const maxW = Math.max(minW, window.innerWidth - startLeft - 8);
+            nextW = Math.min(maxW, Math.max(minW, startW + dx));
+          }
+          if (dir.includes("s")) {
+            const maxH = Math.max(minH, window.innerHeight - startTop - 8);
+            nextH = Math.min(maxH, Math.max(minH, startH + dy));
+          }
+          if (dir.includes("w")) {
+            const maxLeft = startRight - minW;
+            nextLeft = Math.min(maxLeft, Math.max(8, startLeft + dx));
+            nextW = startRight - nextLeft;
+          }
+          if (dir.includes("n")) {
+            const maxTop = startBottom - minH;
+            nextTop = Math.min(maxTop, Math.max(8, startTop + dy));
+            nextH = startBottom - nextTop;
+          }
+
+          widgetRect.left = nextLeft;
+          widgetRect.top = nextTop;
+          widgetRect.width = nextW;
+          widgetRect.height = nextH;
+
+          rootContainer.style.left = `${nextLeft}px`;
+          rootContainer.style.top = `${nextTop}px`;
+          cardEl.style.width = `${nextW}px`;
+          cardEl.style.height = `${nextH}px`;
+        };
+
+        const onMouseUp = () => {
+          document.removeEventListener("mousemove", onMouseMove);
+          document.removeEventListener("mouseup", onMouseUp);
+          saveWidgetRect();
+        };
+
+        document.addEventListener("mousemove", onMouseMove);
+        document.addEventListener("mouseup", onMouseUp);
+      });
+    });
+  }
 
   const manifestVersion = (() => {
     try {
@@ -405,7 +1246,14 @@
         e.stopPropagation();
         disableWidget();
       });
+      applyWidgetRect();
     } else {
+      const showObTab = isDsKhachHangKsPage();
+      if (!showObTab) {
+        activeWidgetTab = "pan";
+      }
+      const detectedUser = extractOneBssUsername();
+
       // Panel đầy đủ
       rootContainer.innerHTML = `
         <div class="pan-panel-card">
@@ -432,6 +1280,53 @@
             </div>
           </div>
 
+          ${showObTab ? `
+          <div class="pan-widget-tabs">
+            <button type="button" class="pan-widget-tab ${activeWidgetTab === "ob" ? "active" : ""}" id="pan-wtab-ob">
+              📋 DS Phân công OB (<span id="pan-ob-count">${assignedSurveys.length}</span>)
+            </button>
+            <button type="button" class="pan-widget-tab ${activeWidgetTab === "pan" ? "active" : ""}" id="pan-wtab-pan">
+              🚀 Gửi PAN
+            </button>
+          </div>
+
+          <div id="pan-ob-view" class="pan-ob-body" style="display: ${activeWidgetTab === "ob" ? "flex" : "none"};">
+            <div class="pan-ob-user-bar">
+              <label for="pan-ob-nguoi-goi" class="pan-ob-user-label">👤 Người gọi:</label>
+              <input type="text" class="pan-form-input pan-ob-user-input" id="pan-ob-nguoi-goi" value="${escapeHtmlSafe(obCustomNguoiGoi || detectedUser)}" placeholder="Nhập tài khoản OB...">
+              <span style="font-size: 11px; color: #64748b; white-space: nowrap;">Nhấn SĐT để dán & tìm</span>
+            </div>
+
+            <div class="pan-ob-filters">
+              <input type="date" class="pan-form-input" id="pan-ob-date" value="${escapeHtmlSafe(obFilterDate)}" title="Ngày giao">
+              <select class="pan-form-select" id="pan-ob-status" title="Lọc theo trạng thái">
+                <option value="ALL" ${obFilterStatus === "ALL" ? "selected" : ""}>Tất cả trạng thái</option>
+                ${OB_STATUS_OPTIONS.map((st) => `<option value="${escapeHtmlSafe(st.value)}" ${obFilterStatus === st.value ? "selected" : ""}>${escapeHtmlSafe(st.label)}</option>`).join("")}
+              </select>
+              <button type="button" class="pan-btn-secondary" id="pan-ob-refresh" style="padding: 6px 10px; font-weight: 600;">🔄 Tải lại</button>
+            </div>
+
+            <div class="pan-ob-search-row">
+              <select class="pan-form-select pan-ob-table-select" id="pan-ob-table" title="Lọc theo loại khảo sát">
+                <option value="ALL" ${obFilterTable === "ALL" ? "selected" : ""}>Tất cả loại</option>
+                <option value="khao_sat" ${obFilterTable === "khao_sat" ? "selected" : ""}>Lắp mới</option>
+                <option value="khao_sat_bh" ${obFilterTable === "khao_sat_bh" ? "selected" : ""}>Báo hỏng</option>
+              </select>
+              <input type="text" class="pan-form-input" id="pan-ob-search" value="${escapeHtmlSafe(obFilterQuery)}" placeholder="Tìm nhanh theo SĐT, Mã TB hoặc Tên KH...">
+            </div>
+
+            <div class="pan-ob-summary-row">
+              <div class="pan-ob-summary" id="pan-ob-summary">Tổng: <strong>0</strong> bản ghi</div>
+              <label class="pan-ob-eyebeam-toggle" title="Tự động mở EyeBeam quay số khi nhấn SĐT">
+                <input type="checkbox" id="pan-ob-eyebeam" ${obEyebeamEnabled ? "checked" : ""}>
+                <span>📞 Gọi EyeBeam</span>
+              </label>
+            </div>
+            <div class="pan-ob-list" id="pan-ob-list"></div>
+          </div>
+          ` : ""}
+
+          <div id="pan-pan-view" class="pan-pan-view" style="display: ${(!showObTab || activeWidgetTab === "pan") ? "flex" : "none"};">
           <div class="pan-panel-body">
             <!-- Hàng 1: Loại mẫu PAN & Thông báo cập nhật trên cùng 1 hàng -->
             <div class="pan-top-row">
@@ -575,8 +1470,96 @@
               <span id="pan-send-text">🚀 Gửi PAN</span>
             </button>
           </div>
+          </div>
+          <div class="pan-resize-edge pan-resize-n" data-resize-dir="n" title="Kéo cạnh trên để co giãn"></div>
+          <div class="pan-resize-edge pan-resize-s" data-resize-dir="s" title="Kéo cạnh dưới để co giãn"></div>
+          <div class="pan-resize-edge pan-resize-w" data-resize-dir="w" title="Kéo cạnh trái để co giãn"></div>
+          <div class="pan-resize-edge pan-resize-e" data-resize-dir="e" title="Kéo cạnh phải để co giãn"></div>
+          <div class="pan-resize-corner pan-resize-nw" data-resize-dir="nw" title="Kéo góc để co giãn"></div>
+          <div class="pan-resize-corner pan-resize-ne" data-resize-dir="ne" title="Kéo góc để co giãn"></div>
+          <div class="pan-resize-corner pan-resize-sw" data-resize-dir="sw" title="Kéo góc để co giãn"></div>
+          <div class="pan-resize-handle pan-resize-corner pan-resize-se" id="pan-resize-handle" data-resize-dir="se" title="Kéo góc để co giãn"></div>
         </div>
       `;
+
+      applyWidgetRect();
+      setupDragAndResize();
+
+      // Gắn sự kiện Tab DS Phân công OB (nếu đang ở trang DSKhachHangKS)
+      if (showObTab) {
+        const tabObBtn = document.getElementById("pan-wtab-ob");
+        const tabPanBtn = document.getElementById("pan-wtab-pan");
+        const obView = document.getElementById("pan-ob-view");
+        const panView = document.getElementById("pan-pan-view");
+
+        tabObBtn?.addEventListener("click", () => {
+          activeWidgetTab = "ob";
+          tabObBtn.classList.add("active");
+          tabPanBtn?.classList.remove("active");
+          if (obView) obView.style.display = "flex";
+          if (panView) panView.style.display = "none";
+          if (!assignedSurveysLoadedOnce && !assignedSurveysLoading) {
+            fetchAssignedSurveys();
+          }
+        });
+
+        tabPanBtn?.addEventListener("click", () => {
+          activeWidgetTab = "pan";
+          tabPanBtn.classList.add("active");
+          tabObBtn?.classList.remove("active");
+          if (obView) obView.style.display = "none";
+          if (panView) panView.style.display = "flex";
+        });
+
+        document.getElementById("pan-ob-date")?.addEventListener("change", (e) => {
+          obFilterDate = e.target.value || getTodayIsoDate();
+          fetchAssignedSurveys();
+        });
+
+        document.getElementById("pan-ob-eyebeam")?.addEventListener("change", (e) => {
+          obEyebeamEnabled = Boolean(e.target.checked);
+          chrome.storage.local.set({ pan_ob_eyebeam_enabled: obEyebeamEnabled }).catch(() => {});
+        });
+
+        document.getElementById("pan-ob-status")?.addEventListener("change", (e) => {
+          obFilterStatus = e.target.value || "ALL";
+          renderAssignedSurveysList();
+        });
+
+        document.getElementById("pan-ob-table")?.addEventListener("change", (e) => {
+          obFilterTable = e.target.value || "ALL";
+          renderAssignedSurveysList();
+        });
+
+        document.getElementById("pan-ob-search")?.addEventListener("input", (e) => {
+          obFilterQuery = e.target.value || "";
+          renderAssignedSurveysList();
+        });
+
+        const nguoiGoiInput = document.getElementById("pan-ob-nguoi-goi");
+        nguoiGoiInput?.addEventListener("input", (e) => {
+          obCustomNguoiGoi = e.target.value;
+        });
+        nguoiGoiInput?.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            obCustomNguoiGoi = e.target.value;
+            fetchAssignedSurveys();
+          }
+        });
+
+        document.getElementById("pan-ob-refresh")?.addEventListener("click", () => {
+          if (nguoiGoiInput) {
+            obCustomNguoiGoi = nguoiGoiInput.value;
+          }
+          fetchAssignedSurveys();
+        });
+
+        renderAssignedSurveysList();
+        if (activeWidgetTab === "ob" && !assignedSurveysLoadedOnce && !assignedSurveysLoading) {
+          fetchAssignedSurveys();
+        }
+      }
 
       // Gắn sự kiện
       document.getElementById("pan-btn-minimize")?.addEventListener("click", () => {
@@ -1314,10 +2297,20 @@
 
   // Lắng nghe đổi link trang nội bộ OneBSS (SPA Hash Change)
   window.addEventListener("hashchange", () => {
-    const selectType = document.getElementById("pan-select-type");
-    if (selectType) {
-      selectType.value = getDefaultPanTypeByUrl();
-      updateContentTemplate();
+    if (isDsKhachHangKsPage()) {
+      activeWidgetTab = "ob";
+      assignedSurveysLoadedOnce = false;
+    } else {
+      activeWidgetTab = "pan";
+    }
+    if (isPanelExpanded) {
+      renderWidget();
+    } else {
+      const selectType = document.getElementById("pan-select-type");
+      if (selectType) {
+        selectType.value = getDefaultPanTypeByUrl();
+        updateContentTemplate();
+      }
     }
   });
 

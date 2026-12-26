@@ -154,6 +154,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           break;
         }
 
+        case "FETCH_ASSIGNED_SURVEYS": {
+          const result = await handleFetchAssignedSurveys(payload);
+          sendResponse(result);
+          break;
+        }
+
+        case "UPDATE_SURVEY_STATUS": {
+          const result = await handleUpdateSurveyStatus(payload);
+          sendResponse(result);
+          break;
+        }
+
         default:
           sendResponse({ success: false, error: `Action '${action}' không được hỗ trợ.` });
       }
@@ -585,4 +597,131 @@ chrome.runtime.onStartup.addListener(() => {
   initializeLocalChecklist();
   setTimeout(() => checkExtensionUpdate(false), 5000);
 });
+
+/**
+ * Lấy Base URL của server CSKH và headers (dùng cookie access_token của server CSKH qua credentials: include)
+ */
+async function getCskhRequestConfig() {
+  const storage = await chrome.storage.local.get(["pan_cskh_url"]);
+  const baseUrl = (storage?.pan_cskh_url || "http://10.42.30.96:8000").trim().replace(/\/+$/, "");
+  const headers = {
+    "Accept": "application/json",
+    "Content-Type": "application/json"
+  };
+  return { baseUrl, headers };
+}
+
+/**
+ * Lấy danh sách thuê bao được phân công OB trong ngày (khao_sat_bh & khao_sat)
+ */
+async function handleFetchAssignedSurveys(payload) {
+  const nguoiGoi = String(payload?.nguoi_goi || "").trim();
+  const ngayGiao = String(payload?.ngay_giao || "").trim();
+
+  if (!nguoiGoi) {
+    return { success: false, error: "Chưa xác định được tài khoản người gọi (NGUOI_GOI) trên OneBSS." };
+  }
+
+  try {
+    const { baseUrl, headers } = await getCskhRequestConfig();
+    const params = new URLSearchParams({ nguoi_goi: nguoiGoi });
+    if (ngayGiao) {
+      params.set("ngay_giao", ngayGiao);
+    }
+
+    const endpoint = `${baseUrl}/api/khao-sat/assigned?${params.toString()}`;
+    const response = await fetch(endpoint, {
+      method: "GET",
+      headers,
+      credentials: "include",
+      cache: "no-store"
+    });
+
+    if (response.status === 401) {
+      return {
+        success: false,
+        errorCode: "CSKH_AUTH_REQUIRED",
+        error: `Chưa đăng nhập hệ thống CSKH (${baseUrl}). Vui lòng mở ${baseUrl} để đăng nhập rồi bấm Tải lại.`
+      };
+    }
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      return {
+        success: false,
+        error: `Lỗi máy chủ CSKH (${response.status}): ${errText || response.statusText}`
+      };
+    }
+
+    const data = await response.json();
+    const rows = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
+    return { success: true, data: rows };
+  } catch (err) {
+    return {
+      success: false,
+      error: `Không thể kết nối server CSKH: ${err.message}`
+    };
+  }
+}
+
+/**
+ * Cập nhật trạng thái khảo sát về bảng khao_sat_bh hoặc khao_sat
+ */
+async function handleUpdateSurveyStatus(payload) {
+  const { id, source_table, nguoi_goi, trang_thai, so_dt_da_goi, ghi_chu } = payload || {};
+
+  if (!id || !source_table || !trang_thai) {
+    return { success: false, error: "Thiếu thông tin bắt buộc (id, source_table, trang_thai) để cập nhật." };
+  }
+
+  const allowedTables = ["khao_sat", "khao_sat_bh"];
+  if (!allowedTables.includes(String(source_table).trim())) {
+    return { success: false, error: `Bảng nguồn '${source_table}' không hợp lệ.` };
+  }
+
+  try {
+    const { baseUrl, headers } = await getCskhRequestConfig();
+    const endpoint = `${baseUrl}/api/khao-sat/update-status`;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      credentials: "include",
+      body: JSON.stringify({
+        id,
+        source_table: String(source_table).trim(),
+        nguoi_goi: String(nguoi_goi || "").trim(),
+        trang_thai: String(trang_thai).trim(),
+        so_dt_da_goi: String(so_dt_da_goi || "").trim(),
+        ghi_chu: String(ghi_chu || "").trim()
+      })
+    });
+
+    if (response.status === 401) {
+      return {
+        success: false,
+        errorCode: "CSKH_AUTH_REQUIRED",
+        error: `Phiên đăng nhập CSKH (${baseUrl}) đã hết hạn. Vui lòng đăng nhập lại trên ${baseUrl}.`
+      };
+    }
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      return {
+        success: false,
+        error: `Lỗi cập nhật trạng thái (${response.status}): ${errText || response.statusText}`
+      };
+    }
+
+    const resData = await response.json().catch(() => ({ success: true }));
+    if (resData && resData.success === false) {
+      return { success: false, error: resData.error || resData.message || "Cập nhật trạng thái thất bại." };
+    }
+    return { success: true, data: resData };
+  } catch (err) {
+    return {
+      success: false,
+      error: `Không thể gửi cập nhật về server CSKH: ${err.message}`
+    };
+  }
+}
 

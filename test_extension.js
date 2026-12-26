@@ -377,6 +377,56 @@ const defaultDanhmucRaw = fs.readFileSync("default_danhmuc.js", "utf-8");
 assert(!/\bexport\s+\{/.test(defaultDanhmucRaw), "default_danhmuc.js không được chứa 'export' để tránh lỗi SyntaxError khi nạp làm content_script");
 console.log("   [PASS] Form mô phỏng 2 cột, nhiều đơn vị nhận việc & gửi PAN trực tiếp hợp lệ 100%.");
 
+// 14. Kiểm tra tính năng DS Phân công OB trên trang DSKhachHangKS
+console.log("-> 14. Kiểm tra tính năng DS Phân công OB trên trang DSKhachHangKS...");
+assert(manifest.host_permissions.includes("http://10.42.30.96:8000/*"), "manifest.json thiếu host_permissions cho 10.42.30.96:8000");
+assert(backgroundJsRaw.includes("FETCH_ASSIGNED_SURVEYS"), "Thiếu action FETCH_ASSIGNED_SURVEYS trong background.js");
+assert(backgroundJsRaw.includes("UPDATE_SURVEY_STATUS"), "Thiếu action UPDATE_SURVEY_STATUS trong background.js");
+assert(backgroundJsRaw.includes("/api/khao-sat/assigned"), "Thiếu endpoint /api/khao-sat/assigned trong background.js");
+assert(backgroundJsRaw.includes("/api/khao-sat/update-status"), "Thiếu endpoint /api/khao-sat/update-status trong background.js");
+assert(backgroundJsRaw.includes("khao_sat_bh"), "Thiếu kiểm tra bảng khao_sat_bh trong background.js");
+assert(backgroundJsRaw.includes("CSKH_AUTH_REQUIRED"), "Thiếu xử lý 401 CSKH_AUTH_REQUIRED trong background.js");
+
+assert(contentJsRaw.includes("isDsKhachHangKsPage"), "Thiếu hàm isDsKhachHangKsPage trong content.js");
+assert(contentJsRaw.includes("extractOneBssUsername"), "Thiếu hàm extractOneBssUsername trong content.js");
+assert(contentJsRaw.includes("pastePhoneIntoOneBssSearch"), "Thiếu hàm pastePhoneIntoOneBssSearch trong content.js");
+assert(contentJsRaw.includes("findAndClickKhaoSatButton") && contentJsRaw.includes("ONEBSS_OPEN_KHAO_SAT"), "Thiếu findAndClickKhaoSatButton hoặc ONEBSS_OPEN_KHAO_SAT trong content.js");
+assert(injectJsRaw.includes("ONEBSS_OPEN_KHAO_SAT") && injectJsRaw.includes("business_chart-pie-36"), "Thiếu xử lý ONEBSS_OPEN_KHAO_SAT trong inject.js");
+assert(contentJsRaw.includes("pan-wtab-ob"), "Thiếu tab DS Phân công OB trong content.js");
+assert(contentJsRaw.includes("pan-wtab-pan"), "Thiếu tab Gửi PAN trong content.js");
+assert(!contentJsRaw.includes("ONEBSS_SURVEY_SAVED"), "Không được tự động cập nhật từ sự kiện ONEBSS_SURVEY_SAVED trong content.js");
+assert(contentJsRaw.includes("pan-ob-quick-btn") && contentJsRaw.includes("Hẹn gọi lại") && contentJsRaw.includes("pan-ob-note-input") && contentJsRaw.includes("GHI_CHU"), "Thiếu nút cập nhật nhanh, nhãn Hẹn gọi lại hoặc ô ghi chú GHI_CHU trong content.js");
+assert(contentJsRaw.includes('value: "HL"') && contentJsRaw.includes('value: "KHL"') && contentJsRaw.includes('value: "KTM"'), "Thiếu bộ mã KET_QUA (HL, KHL, KTM) trong content.js");
+assert(contentJsRaw.includes("phoneGroupHasUncalled"), "Thiếu logic gom nhóm sắp xếp cùng SO_DT trong content.js");
+assert(contentJsRaw.includes("is-chuyenmang"), "Thiếu class is-chuyenmang cho dòng có chuyenmang <> '' trong content.js");
+assert(contentJsRaw.includes("pan-ob-table") && contentJsRaw.includes("obFilterTable") && contentJsRaw.includes("Lắp mới") && contentJsRaw.includes("Báo hỏng"), "Thiếu bộ lọc hoặc nhãn hiển thị Lắp mới / Báo hỏng trong content.js");
+assert(contentJsRaw.includes("pan-ob-nguoi-goi") && contentJsRaw.includes("getEffectiveNguoiGoi"), "Thiếu ô nhập tài khoản pan-ob-nguoi-goi và getEffectiveNguoiGoi trong content.js");
+assert(contentJsRaw.includes("pan-ob-summary") && contentCssRaw.includes(".pan-ob-summary"), "Thiếu hiển thị số lượng bản ghi pan-ob-summary");
+assert(contentJsRaw.includes("triggerEyeBeamCall") && contentJsRaw.includes("eyebeam:") && contentJsRaw.includes("pan-ob-eyebeam"), "Thiếu tính năng kích hoạt cuộc gọi eyebeam: trong content.js");
+assert(contentJsRaw.includes("setupDragAndResize") && contentJsRaw.includes("pan_widget_rect"), "Thiếu logic kéo thả & co giãn form trong content.js");
+assert(contentJsRaw.includes("data-resize-dir") && contentJsRaw.includes("pan-ob-dup-"), "Thiếu resize đa hướng và tô màu nhóm trùng SO_DT trong content.js");
+assert(contentCssRaw.includes(".pan-resize-handle") && contentCssRaw.includes(".pan-ob-dup-0"), "Thiếu CSS .pan-resize-handle và .pan-ob-dup-0 trong content.css");
+assert(contentJsRaw.includes("parseNgayHtMs") && contentJsRaw.includes("getRemainingValidityInfo") && contentJsRaw.includes("48 * 3600 * 1000") && contentJsRaw.includes("formatNgayHtDisplay") && contentJsRaw.includes("ngay_ht"), "Thiếu logic ngay_ht và thời gian còn hiệu lực 48h trong content.js");
+assert(contentCssRaw.includes(".pan-ob-ttl-badge.is-expired") && contentCssRaw.includes(".pan-ob-ngay-yc"), "Thiếu CSS .pan-ob-ttl-badge.is-expired hoặc .pan-ob-ngay-yc trong content.css");
+assert(contentJsRaw.includes('chuyenMangVal !== "0"') && contentJsRaw.includes("Đối thủ"), "Phải loại trừ giá trị chuyenmang = '0' và hiển thị text Đối thủ trong content.js");
+assert(contentCssRaw.includes(".pan-ob-card.is-chuyenmang"), "Thiếu CSS .pan-ob-card.is-chuyenmang trong content.css");
+assert(contentCssRaw.includes(".pan-ob-chuyenmang-badge"), "Thiếu CSS .pan-ob-chuyenmang-badge trong content.css");
+assert(!injectJsRaw.includes("ONEBSS_SURVEY_SAVED"), "Không được phát sự kiện ONEBSS_SURVEY_SAVED trong inject.js");
+assert(contentCssRaw.includes(".pan-ob-quick-btn") && contentCssRaw.includes(".pan-ob-note-input"), "Thiếu CSS .pan-ob-quick-btn hoặc .pan-ob-note-input trong content.css");
+assert(contentCssRaw.includes(".pan-widget-tabs"), "Thiếu CSS .pan-widget-tabs trong content.css");
+assert(contentCssRaw.includes(".pan-ob-card"), "Thiếu CSS .pan-ob-card trong content.css");
+
+// Mô phỏng trích xuất NGUOI_GOI từ text trang OneBSS
+const extractUserMock = (bodyText) => {
+  const m1 = bodyText.match(/User:\s*(?:[A-Z0-9_]+\s*-\s*)?([a-zA-Z0-9._-]+)/i);
+  if (m1 && m1[1]) return m1[1].trim();
+  const m2 = bodyText.match(/[A-Z]{2,5}\s*-\s*([a-zA-Z0-9._-]+)\s*\(Đăng xuất\)/i);
+  return m2 && m2[1] ? m2[1].trim() : "";
+};
+assert.strictEqual(extractUserMock("© 2021 | User: NAN - trinhbh.nan"), "trinhbh.nan", "Phải trích xuất đúng trinhbh.nan từ footer OneBSS");
+assert.strictEqual(extractUserMock("Bạch Hưng Trinh NAN - trinhbh.nan (Đăng xuất)"), "trinhbh.nan", "Phải trích xuất đúng trinhbh.nan từ header OneBSS");
+console.log("   [PASS] Tính năng DS Phân công OB trên DSKhachHangKS hợp lệ 100%.");
+
 console.log("\n==========================================");
 console.log("🎉 TẤT CẢ CÁC BÀI TEST ĐỀU THÀNH CÔNG (PASS 100%)");
 console.log("==========================================");
