@@ -433,7 +433,7 @@
   let obFilterTenDt = "ALL";
   let obShowExtraFilters = false;
   let obFilterQuery = "";
-  let obCustomNguoiGoi = "";
+  let obCustomNguoiGoi = null;
   let obEyebeamEnabled = true;
   let activeSurveyRow = null;
 
@@ -484,7 +484,7 @@
   }
 
   function getEffectiveNguoiGoi() {
-    return (obCustomNguoiGoi || "").trim() || extractOneBssUsername();
+    return obCustomNguoiGoi !== null ? obCustomNguoiGoi.trim() : extractOneBssUsername();
   }
 
   function escapeHtmlSafe(str) {
@@ -665,11 +665,6 @@
 
   async function fetchAssignedSurveys() {
     const nguoiGoi = getEffectiveNguoiGoi();
-    if (!nguoiGoi) {
-      assignedSurveysError = "Vui lòng nhập tên tài khoản người gọi (NGUOI_GOI) hoặc đăng nhập OneBSS.";
-      renderAssignedSurveysList();
-      return;
-    }
 
     assignedSurveysLoading = true;
     assignedSurveysError = "";
@@ -865,7 +860,7 @@
         return false;
       }
       if (q) {
-        const hay = `${row.ma_tb || ""} ${row.ten_tb ?? row.TEN_TB ?? ""} ${row.so_dt || ""} ${row.so_dt2 || ""} ${row.diachi_ld ?? row.DIACHI_LD ?? ""} ${row.tram_vt ?? row.TRAM_VT ?? ""} ${row.loaihinh_tb ?? row.LOAIHINH_TB ?? ""} ${row.tocdo ?? row.TOCDO ?? ""} ${row.ten_dt ?? row.TEN_DT ?? ""}`.toLowerCase();
+        const hay = `${row.ma_tb || ""} ${row.ten_tb ?? row.TEN_TB ?? ""} ${row.so_dt || ""} ${row.so_dt2 || ""} ${row.diachi_ld ?? row.DIACHI_LD ?? ""} ${row.tram_vt ?? row.TRAM_VT ?? ""} ${row.loaihinh_tb ?? row.LOAIHINH_TB ?? ""} ${row.tocdo ?? row.TOCDO ?? ""} ${row.ten_dt ?? row.TEN_DT ?? ""} ${row.nguoi_goi ?? row.NGUOI_GOI ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -969,6 +964,13 @@
       const tramVt = String(row.tram_vt ?? row.TRAM_VT ?? "").trim();
       const tenDt = String(row.ten_dt ?? row.TEN_DT ?? "").trim();
       const diaChiLd = String(row.diachi_ld ?? row.DIACHI_LD ?? "").trim();
+      const nguoiGoiRow = String(row.nguoi_goi ?? row.NGUOI_GOI ?? "").trim();
+      const showNguoiGoiTag = Boolean(nguoiGoiRow);
+      const rawCampaigns = row.other_campaigns ?? row.OTHER_CAMPAIGNS;
+      const otherCampaigns = Array.isArray(rawCampaigns)
+        ? rawCampaigns.map((c) => (typeof c === "string" ? c : (c?.name || c?.ten_khao_sat || ""))).map((s) => s.trim()).filter(Boolean)
+        : [];
+      const otherCampaignsTitle = otherCampaigns.length > 0 ? otherCampaigns.join(" | ") : "";
       const sourceLabel = row.source_table === "khao_sat_bh" ? "Báo hỏng" : "Lắp mới";
       const sourceCls = row.source_table === "khao_sat_bh" ? "pan-ob-source-bh" : "pan-ob-source-ks";
       const currentStatus = row.trang_thai || "Chưa gọi";
@@ -976,7 +978,7 @@
         ? OB_STATUS_OPTIONS
         : [{ value: currentStatus, label: currentStatus }, ...OB_STATUS_OPTIONS];
 
-      const hasMeta = loaiHinhTb || tocDo || tramVt || tenDt || diaChiLd;
+      const hasMeta = loaiHinhTb || tocDo || tramVt || tenDt || diaChiLd || showNguoiGoiTag;
 
       return `
         <div class="pan-ob-card ${dupClass} ${isChuyenMang ? "is-chuyenmang" : ""} ${isActive ? "is-active" : ""}" data-ob-idx="${index}" data-id="${escapeHtmlSafe(row.id)}" data-table="${escapeHtmlSafe(row.source_table)}">
@@ -995,8 +997,9 @@
           </div>
           ${hasMeta ? `
           <div class="pan-ob-meta">
-            ${(loaiHinhTb || tocDo || tramVt || tenDt) ? `
+            ${(loaiHinhTb || tocDo || tramVt || tenDt || showNguoiGoiTag) ? `
               <div class="pan-ob-meta-tags">
+                ${showNguoiGoiTag ? `<span class="pan-ob-meta-tag" title="Người gọi được giao">🎧 ${escapeHtmlSafe(nguoiGoiRow)}</span>` : ""}
                 ${loaiHinhTb ? `<span class="pan-ob-meta-tag" title="Loại hình TB">📡 ${escapeHtmlSafe(loaiHinhTb)}</span>` : ""}
                 ${tocDo ? `<span class="pan-ob-meta-tag" title="Tốc độ">⚡ ${escapeHtmlSafe(tocDo)}</span>` : ""}
                 ${tramVt ? `<span class="pan-ob-meta-tag" title="Trạm VT">🏢 ${escapeHtmlSafe(tramVt)}</span>` : ""}
@@ -1012,6 +1015,7 @@
               ${row.so_dt2 ? `<button type="button" class="pan-ob-phone-btn" data-phone="${escapeHtmlSafe(row.so_dt2)}" title="Dán SO_DT2 vào ô Điện thoại khách hàng">📱 ${escapeHtmlSafe(row.so_dt2)}</button>` : ""}
               ${row.ma_tb ? `<button type="button" class="pan-ob-search-gen-btn" data-matb="${escapeHtmlSafe(row.ma_tb)}" title="Mở Tra cứu tổng hợp với Mã TB ${escapeHtmlSafe(row.ma_tb)}">🔍 Tra cứu TH</button>` : ""}
               ${(row.so_dt || row.so_dt2) ? `<button type="button" class="pan-ob-cross-sell-btn" data-phone="${escapeHtmlSafe(row.so_dt || row.so_dt2)}" title="Mở Cross Sell cho SĐT ${escapeHtmlSafe(row.so_dt || row.so_dt2)}">⚡ Cross Sell</button>` : ""}
+              ${(otherCampaigns.length > 0 && (row.so_dt || row.so_dt2)) ? `<button type="button" class="pan-ob-other-scripts-btn" data-phone="${escapeHtmlSafe(row.so_dt || row.so_dt2)}" title="Các kịch bản đang còn hiệu lực: ${escapeHtmlSafe(otherCampaignsTitle)}">📋 OB kịch bản khác (${otherCampaigns.length})</button>` : ""}
               ${(!row.so_dt && !row.so_dt2 && !row.ma_tb) ? `<span style="font-size: 11px; color: #94a3b8;">Không có SĐT</span>` : ""}
             </div>
             <select class="pan-ob-status-select" data-id="${escapeHtmlSafe(row.id)}" data-table="${escapeHtmlSafe(row.source_table)}" title="Cập nhật kết quả khảo sát (KET_QUA)">
@@ -1113,6 +1117,22 @@
             });
           } catch (err) {
             showToast(`❌ Không thể mở Cross Sell: ${err.message}`, "error");
+          }
+        });
+      });
+
+      cardEl.querySelectorAll(".pan-ob-other-scripts-btn").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const phone = (btn.dataset.phone || "").trim();
+          if (!phone) return;
+          try {
+            await chrome.runtime.sendMessage({
+              action: "OPEN_CSKH_OTHER_SCRIPTS",
+              payload: { phone }
+            });
+          } catch (err) {
+            showToast(`❌ Không thể mở OB kịch bản khác: ${err.message}`, "error");
           }
         });
       });
@@ -1423,7 +1443,7 @@
           <div id="pan-ob-view" class="pan-ob-body" style="display: ${activeWidgetTab === "ob" ? "flex" : "none"};">
             <div class="pan-ob-user-bar">
               <label for="pan-ob-nguoi-goi" class="pan-ob-user-label">👤 Người gọi:</label>
-              <input type="text" class="pan-form-input pan-ob-user-input" id="pan-ob-nguoi-goi" value="${escapeHtmlSafe(obCustomNguoiGoi || detectedUser)}" placeholder="Nhập tài khoản OB...">
+              <input type="text" class="pan-form-input pan-ob-user-input" id="pan-ob-nguoi-goi" value="${escapeHtmlSafe(obCustomNguoiGoi !== null ? obCustomNguoiGoi : detectedUser)}" placeholder="Để trống = hiển thị tất cả">
               <span style="font-size: 11px; color: #64748b; white-space: nowrap;">Nhấn SĐT để dán & tìm</span>
             </div>
 

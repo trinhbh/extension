@@ -219,6 +219,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           break;
         }
 
+        case "OPEN_CSKH_OTHER_SCRIPTS": {
+          const phone = String(payload?.phone || "").trim();
+          if (!phone) {
+            sendResponse({ success: false, error: "Thiếu số điện thoại." });
+            break;
+          }
+          const { baseUrl } = await getCskhRequestConfig();
+          const targetUrl = `${baseUrl}/employee/tasks?phone=${encodeURIComponent(phone)}&popup=1`;
+          const allTabs = await chrome.tabs.query({});
+          const cskhTab = allTabs.find((t) => (t.url || "").includes(baseUrl) || (t.url || "").includes("10.42.30.96:8000"));
+          if (cskhTab && cskhTab.id) {
+            await chrome.tabs.update(cskhTab.id, { url: targetUrl, active: true });
+            if (cskhTab.windowId) {
+              await chrome.windows.update(cskhTab.windowId, { focused: true });
+            }
+            sendResponse({ success: true, focused: true });
+          } else {
+            await chrome.tabs.create({ url: targetUrl, active: true });
+            sendResponse({ success: true, opened: true });
+          }
+          break;
+        }
+
         default:
           sendResponse({ success: false, error: `Action '${action}' không được hỗ trợ.` });
       }
@@ -668,16 +691,13 @@ async function getCskhRequestConfig() {
  * Lấy danh sách thuê bao được phân công OB trong ngày (khao_sat_bh & khao_sat)
  */
 async function handleFetchAssignedSurveys(payload) {
-  const nguoiGoi = String(payload?.nguoi_goi || "").trim();
+  const nguoiGoi = String(payload?.nguoi_goi ?? "").trim();
   const ngayGiao = String(payload?.ngay_giao || "").trim();
-
-  if (!nguoiGoi) {
-    return { success: false, error: "Chưa xác định được tài khoản người gọi (NGUOI_GOI) trên OneBSS." };
-  }
 
   try {
     const { baseUrl, headers } = await getCskhRequestConfig();
-    const params = new URLSearchParams({ nguoi_goi: nguoiGoi });
+    const params = new URLSearchParams();
+    params.set("nguoi_goi", nguoiGoi);
     if (ngayGiao) {
       params.set("ngay_giao", ngayGiao);
     }

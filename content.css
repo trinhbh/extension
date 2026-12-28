@@ -1207,6 +1207,24 @@
   border-color: #16a34a;
 }
 
+.pan-ob-other-scripts-btn {
+  border: 1px solid #ddd6fe;
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.pan-ob-other-scripts-btn:hover {
+  background: #7c3aed;
+  color: #ffffff;
+  border-color: #7c3aed;
+}
+
 .pan-ob-status-select {
   border: 1px solid #cbd5e1;
   border-radius: 5px;

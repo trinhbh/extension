@@ -386,8 +386,13 @@ assert(backgroundJsRaw.includes("/api/khao-sat/assigned"), "Thiếu endpoint /ap
 assert(backgroundJsRaw.includes("/api/khao-sat/update-status"), "Thiếu endpoint /api/khao-sat/update-status trong background.js");
 assert(backgroundJsRaw.includes("khao_sat_bh"), "Thiếu kiểm tra bảng khao_sat_bh trong background.js");
 assert(backgroundJsRaw.includes("CSKH_AUTH_REQUIRED"), "Thiếu xử lý 401 CSKH_AUTH_REQUIRED trong background.js");
+assert(!backgroundJsRaw.includes('Chưa xác định được tài khoản người gọi'), "Không được chặn khi nguoi_goi rỗng (phải cho phép hiển thị tất cả)");
+assert(contentJsRaw.includes("Để trống = hiển thị tất cả") && contentJsRaw.includes("obCustomNguoiGoi !== null") && contentJsRaw.includes("showNguoiGoiTag = Boolean(nguoiGoiRow)"), "Thiếu hỗ trợ để trống người gọi hoặc luôn hiển thị thông tin người gọi trong content.js");
 assert(backgroundJsRaw.includes("OPEN_SEARCH_GENERAL") && backgroundJsRaw.includes("SearchGeneral"), "Thiếu action OPEN_SEARCH_GENERAL trong background.js");
 assert(backgroundJsRaw.includes("OPEN_CROSS_SELL") && backgroundJsRaw.includes("crosssellccos.vnpt.vn"), "Thiếu action OPEN_CROSS_SELL trong background.js");
+assert(backgroundJsRaw.includes("OPEN_CSKH_OTHER_SCRIPTS") && backgroundJsRaw.includes("popup=1"), "Thiếu action OPEN_CSKH_OTHER_SCRIPTS trong background.js");
+assert(contentJsRaw.includes("pan-ob-other-scripts-btn") && contentJsRaw.includes("other_campaigns"), "Thiếu nút OB kịch bản khác trong content.js");
+assert(contentCssRaw.includes(".pan-ob-other-scripts-btn"), "Thiếu CSS .pan-ob-other-scripts-btn trong content.css");
 assert(contentJsRaw.includes("pan-ob-search-gen-btn") && contentJsRaw.includes("runPendingSearchGeneral") && contentJsRaw.includes("findSearchGeneralMaThanhToanInput"), "Thiếu nút Tra cứu tổng hợp và tự điền Mã thanh toán trong content.js");
 assert(contentJsRaw.includes("pan-ob-cross-sell-btn") && contentJsRaw.includes("runPendingCrossSell") && contentJsRaw.includes("findUpSellCrossSellButton"), "Thiếu nút Cross Sell và tự động bấm Up Sell - CrossSell trong content.js");
 assert(contentCssRaw.includes(".pan-ob-search-gen-btn") && contentCssRaw.includes(".pan-ob-cross-sell-btn"), "Thiếu CSS .pan-ob-search-gen-btn hoặc .pan-ob-cross-sell-btn trong content.css");
