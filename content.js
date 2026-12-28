@@ -95,6 +95,28 @@
     }
   }
 
+  // Kiểm tra xem có đang ở trang SearchGeneral (Tra cứu tổng hợp / danh bạ) trên OneBSS không
+  function isSearchGeneralPage() {
+    try {
+      if (!isOneBssPage()) return false;
+      const fullUrl = ((window.location.href || "") + (window.location.hash || "")).toLowerCase();
+      return fullUrl.includes("searchgeneral");
+    } catch {
+      return false;
+    }
+  }
+
+  // Kiểm tra xem có đang ở trang CrossSell (crosssellccos.vnpt.vn) không
+  function isCrossSellPage() {
+    try {
+      const host = (window.location.host || "").toLowerCase();
+      const href = (window.location.href || "").toLowerCase();
+      return host.includes("crosssellccos.vnpt.vn") || href.includes("crosssellccos.vnpt.vn");
+    } catch {
+      return false;
+    }
+  }
+
   // Trích xuất username đang đăng nhập trên OneBSS (ví dụ: trinhbh.nan)
   function extractOneBssUsername() {
     try {
@@ -963,6 +985,7 @@
               ${escapeHtmlSafe(row.ma_tb || "(Chưa có mã)")} — ${escapeHtmlSafe(tenTb || "Khách hàng")}
             </div>
             <div class="pan-ob-badges">
+              ${isActive ? `<span class="pan-ob-active-badge">✅ Đang chọn</span>` : ""}
               ${ngayHtText ? `<span class="pan-ob-ngay-yc" title="Ngày hoàn thành: ${escapeHtmlSafe(String(row.ngay_ht ?? row.NGAY_HT ?? row.ngay_yc ?? row.NGAY_YC ?? ""))}">🕒 ${escapeHtmlSafe(ngayHtText)}</span>` : ""}
               ${validityInfo ? `<span class="pan-ob-ttl-badge ${validityInfo.cls}" title="${escapeHtmlSafe(validityInfo.title)}">${escapeHtmlSafe(validityInfo.label)}</span>` : ""}
               ${dupCount >= 2 ? `<span class="pan-ob-dup-badge pan-ob-dup-badge-${dupColorIdx}" title="Có ${dupCount} dòng cùng SĐT ${escapeHtmlSafe(row.so_dt || "")}">👥 x${dupCount}</span>` : ""}
@@ -987,7 +1010,9 @@
             <div class="pan-ob-phones">
               ${row.so_dt ? `<button type="button" class="pan-ob-phone-btn" data-phone="${escapeHtmlSafe(row.so_dt)}" title="Dán SO_DT vào ô Điện thoại khách hàng">📞 ${escapeHtmlSafe(row.so_dt)}</button>` : ""}
               ${row.so_dt2 ? `<button type="button" class="pan-ob-phone-btn" data-phone="${escapeHtmlSafe(row.so_dt2)}" title="Dán SO_DT2 vào ô Điện thoại khách hàng">📱 ${escapeHtmlSafe(row.so_dt2)}</button>` : ""}
-              ${(!row.so_dt && !row.so_dt2) ? `<span style="font-size: 11px; color: #94a3b8;">Không có SĐT</span>` : ""}
+              ${row.ma_tb ? `<button type="button" class="pan-ob-search-gen-btn" data-matb="${escapeHtmlSafe(row.ma_tb)}" title="Mở Tra cứu tổng hợp với Mã TB ${escapeHtmlSafe(row.ma_tb)}">🔍 Tra cứu TH</button>` : ""}
+              ${(row.so_dt || row.so_dt2) ? `<button type="button" class="pan-ob-cross-sell-btn" data-phone="${escapeHtmlSafe(row.so_dt || row.so_dt2)}" title="Mở Cross Sell cho SĐT ${escapeHtmlSafe(row.so_dt || row.so_dt2)}">⚡ Cross Sell</button>` : ""}
+              ${(!row.so_dt && !row.so_dt2 && !row.ma_tb) ? `<span style="font-size: 11px; color: #94a3b8;">Không có SĐT</span>` : ""}
             </div>
             <select class="pan-ob-status-select" data-id="${escapeHtmlSafe(row.id)}" data-table="${escapeHtmlSafe(row.source_table)}" title="Cập nhật kết quả khảo sát (KET_QUA)">
               ${statusOpts.map((st) => `<option value="${escapeHtmlSafe(st.value)}" ${st.value === currentStatus ? "selected" : ""}>${escapeHtmlSafe(st.label)}</option>`).join("")}
@@ -1054,6 +1079,44 @@
         });
       });
 
+      cardEl.querySelectorAll(".pan-ob-search-gen-btn").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const maTb = (btn.dataset.matb || "").trim();
+          if (!maTb) return;
+          try {
+            await chrome.storage.local.set({
+              pan_pending_search_general: { ma_tb: maTb, createdAt: Date.now() }
+            });
+            await chrome.runtime.sendMessage({
+              action: "OPEN_SEARCH_GENERAL",
+              payload: { ma_tb: maTb }
+            });
+          } catch (err) {
+            showToast(`❌ Không thể mở Tra cứu tổng hợp: ${err.message}`, "error");
+          }
+        });
+      });
+
+      cardEl.querySelectorAll(".pan-ob-cross-sell-btn").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const phone = (btn.dataset.phone || "").trim();
+          if (!phone) return;
+          try {
+            await chrome.storage.local.set({
+              pan_pending_cross_sell: { phone, step: "fill", createdAt: Date.now() }
+            });
+            await chrome.runtime.sendMessage({
+              action: "OPEN_CROSS_SELL",
+              payload: { phone }
+            });
+          } catch (err) {
+            showToast(`❌ Không thể mở Cross Sell: ${err.message}`, "error");
+          }
+        });
+      });
+
       cardEl.querySelectorAll(".pan-ob-quick-btn").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -1083,6 +1146,11 @@
         renderAssignedSurveysList();
       });
     });
+
+    const activeCard = listWrap.querySelector(".pan-ob-card.is-active");
+    if (activeCard && typeof activeCard.scrollIntoView === "function") {
+      activeCard.scrollIntoView({ block: "nearest", behavior: "auto" });
+    }
   }
 
   // 3. Lắng nghe sự kiện click trên các dòng bảng của OneBSS
@@ -2409,8 +2477,254 @@
         dynamicChecklistItems = message.checklistItems;
         if (isPanelExpanded) renderWidget();
       }
+      if (message?.action === "EXECUTE_SEARCH_GENERAL" && message.ma_tb) {
+        executeSearchGeneralWithMaTb(message.ma_tb);
+      }
+      if (message?.action === "EXECUTE_CROSS_SELL" && message.phone) {
+        executeCrossSellFillPhone(message.phone);
+      }
     });
   } catch {}
+
+  function findSearchGeneralMaThanhToanInput() {
+    const labelNodes = Array.from(document.querySelectorAll("label, .key, span, div"));
+    for (const node of labelNodes) {
+      if (node.closest("#onebss-pan-assistant-root")) continue;
+      if (!node.getClientRects || node.getClientRects().length === 0) continue;
+      const txt = (node.innerText || node.textContent || "").replace(/[*:\s]+/g, " ").trim().toLowerCase();
+      if (txt !== "mã thanh toán") continue;
+
+      const rowWrap = node.closest(".info-row, .row, .form-group, tr") || node.parentElement?.parentElement || node.parentElement;
+      if (!rowWrap) continue;
+      const inputs = Array.from(rowWrap.querySelectorAll("input[type='text'], input:not([type])"))
+        .filter((inp) => !inp.closest("#onebss-pan-assistant-root") && !inp.disabled && !inp.readOnly);
+      if (inputs.length > 0) {
+        return inputs[0];
+      }
+    }
+    return null;
+  }
+
+  function executeSearchGeneralWithMaTb(maTb) {
+    const cleanMaTb = String(maTb || "").trim();
+    if (!cleanMaTb || !isSearchGeneralPage()) return;
+
+    let attempts = 0;
+    const maxAttempts = 20; // ~5 giây
+    const tryFillAndEnter = () => {
+      attempts += 1;
+      const inputEl = findSearchGeneralMaThanhToanInput();
+      if (!inputEl) {
+        if (attempts < maxAttempts) {
+          setTimeout(tryFillAndEnter, 250);
+        } else {
+          showToast(`⚠️ Không tìm thấy ô 'Mã thanh toán' trên SearchGeneral để điền ${cleanMaTb}.`, "warning", 4000);
+        }
+        return;
+      }
+
+      try {
+        inputEl.focus();
+        const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+        if (nativeSetter) {
+          nativeSetter.call(inputEl, cleanMaTb);
+        } else {
+          inputEl.value = cleanMaTb;
+        }
+        inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+        inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+        ["keydown", "keypress", "keyup"].forEach((evName) => {
+          inputEl.dispatchEvent(new KeyboardEvent(evName, {
+            key: "Enter",
+            code: "Enter",
+            keyCode: 13,
+            which: 13,
+            bubbles: true,
+            cancelable: true
+          }));
+        });
+        showToast(`🔍 Đã điền "${cleanMaTb}" vào Mã thanh toán và nhấn Enter tra cứu!`, "success", 3500);
+      } catch (err) {
+        showToast(`❌ Lỗi điền Mã thanh toán: ${err.message}`, "error");
+      }
+    };
+    setTimeout(tryFillAndEnter, 250);
+  }
+
+  async function runPendingSearchGeneral() {
+    if (!isSearchGeneralPage()) return;
+    try {
+      const storage = await chrome.storage.local.get(["pan_pending_search_general"]);
+      const pending = storage?.pan_pending_search_general;
+      if (pending && pending.ma_tb && Date.now() - (pending.createdAt || 0) <= 30000) {
+        await chrome.storage.local.remove(["pan_pending_search_general"]);
+        executeSearchGeneralWithMaTb(pending.ma_tb);
+      }
+    } catch {}
+  }
+  runPendingSearchGeneral();
+
+  function formatPhoneForCrossSell(phone) {
+    let digits = String(phone || "").replace(/\D/g, "");
+    if (digits.startsWith("84") && digits.length >= 10) {
+      digits = digits.slice(2);
+    } else if (digits.startsWith("0") && digits.length >= 10) {
+      digits = digits.slice(1);
+    }
+    return digits;
+  }
+
+  function findCrossSellPhoneInput() {
+    const labels = Array.from(document.querySelectorAll("td, label, span, th"));
+    for (const lbl of labels) {
+      if (lbl.closest("#onebss-pan-assistant-root")) continue;
+      const txt = (lbl.innerText || lbl.textContent || "").replace(/[*:\s]+/g, " ").trim().toLowerCase();
+      if (txt !== "số thuê bao") continue;
+
+      const row = lbl.closest("tr") || lbl.parentElement?.parentElement || lbl.parentElement;
+      if (!row) continue;
+      const inputs = Array.from(row.querySelectorAll("input[type='text'], input:not([type])"))
+        .filter((inp) => {
+          if (inp.closest("#onebss-pan-assistant-root") || inp.disabled || inp.readOnly) return false;
+          const val = (inp.value || "").trim();
+          if (val === "84" || inp.maxLength === 2 || (inp.offsetWidth > 0 && inp.offsetWidth < 50)) return false;
+          return true;
+        });
+      if (inputs.length > 0) {
+        return { inputEl: inputs[0], rowEl: row };
+      }
+    }
+    return null;
+  }
+
+  function findUpSellCrossSellButton() {
+    const btns = Array.from(document.querySelectorAll("input[type='button'], input[type='submit'], button, a"));
+    return btns.find((el) => {
+      if (el.closest("#onebss-pan-assistant-root")) return false;
+      const rawTxt = el.tagName === "INPUT" ? (el.value || "") : (el.innerText || el.textContent || "");
+      const txt = rawTxt.replace(/\s+/g, " ").trim().toLowerCase();
+      return txt.includes("up sell") && txt.includes("crosssell");
+    }) || null;
+  }
+
+  function isCrossSellFormLoaded() {
+    const labels = Array.from(document.querySelectorAll("td, label, span"));
+    for (const lbl of labels) {
+      const txt = (lbl.innerText || lbl.textContent || "").replace(/[*:\s]+/g, " ").trim().toLowerCase();
+      if (txt === "tên thuê bao" || txt === "loại thuê bao") {
+        const row = lbl.closest("tr") || lbl.parentElement;
+        const inp = row?.querySelector("input");
+        if (inp && (inp.value || "").trim() !== "") return true;
+      }
+    }
+    return false;
+  }
+
+  function waitAndClickUpSellCrossSell(expectedPhone) {
+    let attempts = 0;
+    const maxAttempts = 25; // ~7.5s
+    const tryClickUpSell = async () => {
+      attempts += 1;
+      const upSellBtn = findUpSellCrossSellButton();
+      const loaded = isCrossSellFormLoaded();
+      if (upSellBtn && (loaded || attempts >= 6)) {
+        try {
+          await chrome.storage.local.remove(["pan_pending_cross_sell"]);
+        } catch {}
+        upSellBtn.click();
+        showToast(`⚡ Đã mở Up Sell - CrossSell cho ${expectedPhone}!`, "success", 3500);
+        return;
+      }
+      if (attempts < maxAttempts) {
+        setTimeout(tryClickUpSell, 300);
+      } else {
+        try {
+          await chrome.storage.local.remove(["pan_pending_cross_sell"]);
+        } catch {}
+        if (upSellBtn) {
+          upSellBtn.click();
+        } else {
+          showToast("⚠️ Đã tra cứu nhưng chưa thấy nút 'Up Sell - CrossSell'.", "warning", 4000);
+        }
+      }
+    };
+    setTimeout(tryClickUpSell, 400);
+  }
+
+  async function executeCrossSellFillPhone(phone) {
+    if (!isCrossSellPage()) return;
+    const csPhone = formatPhoneForCrossSell(phone);
+    if (!csPhone) return;
+
+    let attempts = 0;
+    const maxAttempts = 20;
+    const tryFillAndSubmit = async () => {
+      attempts += 1;
+      const found = findCrossSellPhoneInput();
+      if (!found) {
+        if (attempts < maxAttempts) {
+          setTimeout(tryFillAndSubmit, 250);
+        } else {
+          showToast("⚠️ Không tìm thấy ô 'Số thuê bao' trên Cross Sell.", "warning", 4000);
+        }
+        return;
+      }
+
+      const { inputEl, rowEl } = found;
+      try {
+        await chrome.storage.local.set({
+          pan_pending_cross_sell: { phone: csPhone, step: "open_upsell", createdAt: Date.now() }
+        });
+      } catch {}
+
+      inputEl.focus();
+      inputEl.value = csPhone;
+      inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+      inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+
+      ["keydown", "keypress", "keyup"].forEach((evName) => {
+        inputEl.dispatchEvent(new KeyboardEvent(evName, {
+          key: "Enter",
+          code: "Enter",
+          keyCode: 13,
+          which: 13,
+          bubbles: true,
+          cancelable: true
+        }));
+      });
+
+      const submitBtn = Array.from(rowEl.querySelectorAll("input[type='submit'], input[type='button'], button")).find((b) => {
+        const v = (b.value || b.innerText || "").trim();
+        return v === ">>" || v.toLowerCase().includes("tìm");
+      });
+      if (submitBtn) {
+        setTimeout(() => {
+          try { submitBtn.click(); } catch {}
+        }, 100);
+      }
+
+      // Phòng trường hợp trang dùng AJAX UpdatePanel (không reload trang)
+      waitAndClickUpSellCrossSell(csPhone);
+    };
+    setTimeout(tryFillAndSubmit, 250);
+  }
+
+  async function runPendingCrossSell() {
+    if (!isCrossSellPage()) return;
+    try {
+      const storage = await chrome.storage.local.get(["pan_pending_cross_sell"]);
+      const pending = storage?.pan_pending_cross_sell;
+      if (!pending || !pending.phone || Date.now() - (pending.createdAt || 0) > 45000) {
+        return;
+      }
+      if (pending.step === "fill") {
+        executeCrossSellFillPhone(pending.phone);
+      } else if (pending.step === "open_upsell") {
+        waitAndClickUpSellCrossSell(pending.phone);
+      }
+    } catch {}
+  }
+  runPendingCrossSell();
 
   // Lắng nghe đổi link trang nội bộ OneBSS (SPA Hash Change)
   window.addEventListener("hashchange", () => {
@@ -2420,6 +2734,7 @@
     } else {
       activeWidgetTab = "pan";
     }
+    runPendingSearchGeneral();
     if (isPanelExpanded) {
       renderWidget();
     } else {

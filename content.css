@@ -1012,9 +1012,19 @@
 }
 
 .pan-ob-card.is-active {
-  border-color: #0284c7;
-  background: #f0f9ff;
-  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+  border: 2px solid #0284c7 !important;
+  background: #e0f2fe;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.22);
+}
+
+.pan-ob-active-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #0284c7;
+  color: #ffffff;
+  white-space: nowrap;
 }
 
 .pan-ob-badges {
@@ -1159,6 +1169,42 @@
   background: #0284c7;
   color: #ffffff;
   border-color: #0284c7;
+}
+
+.pan-ob-search-gen-btn {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.pan-ob-search-gen-btn:hover {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #0f766e;
+}
+
+.pan-ob-cross-sell-btn {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.pan-ob-cross-sell-btn:hover {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #16a34a;
 }
 
 .pan-ob-status-select {

@@ -166,6 +166,59 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           break;
         }
 
+        case "OPEN_SEARCH_GENERAL": {
+          const targetUrl = "https://onebss.vnpt.vn/#/search/SearchGeneral";
+          const maTb = String(payload?.ma_tb || "").trim();
+          const allTabs = await chrome.tabs.query({});
+          const searchTab = allTabs.find((t) =>
+            (t.url || "").toLowerCase().includes("onebss.vnpt.vn") &&
+            (t.url || "").toLowerCase().includes("searchgeneral")
+          );
+          if (searchTab && searchTab.id) {
+            await chrome.tabs.update(searchTab.id, { active: true });
+            if (searchTab.windowId) {
+              await chrome.windows.update(searchTab.windowId, { focused: true });
+            }
+            if (maTb) {
+              chrome.tabs.sendMessage(searchTab.id, {
+                action: "EXECUTE_SEARCH_GENERAL",
+                ma_tb: maTb
+              }).catch(() => {});
+            }
+            sendResponse({ success: true, focused: true });
+          } else {
+            await chrome.tabs.create({ url: targetUrl, active: true });
+            sendResponse({ success: true, opened: true });
+          }
+          break;
+        }
+
+        case "OPEN_CROSS_SELL": {
+          const targetUrl = "http://crosssellccos.vnpt.vn/Views/KhachHang/ThongTinKhachHang.aspx";
+          const phone = String(payload?.phone || "").trim();
+          const allTabs = await chrome.tabs.query({});
+          const csTab = allTabs.find((t) =>
+            (t.url || "").toLowerCase().includes("crosssellccos.vnpt.vn")
+          );
+          if (csTab && csTab.id) {
+            await chrome.tabs.update(csTab.id, { active: true });
+            if (csTab.windowId) {
+              await chrome.windows.update(csTab.windowId, { focused: true });
+            }
+            if (phone) {
+              chrome.tabs.sendMessage(csTab.id, {
+                action: "EXECUTE_CROSS_SELL",
+                phone: phone
+              }).catch(() => {});
+            }
+            sendResponse({ success: true, focused: true });
+          } else {
+            await chrome.tabs.create({ url: targetUrl, active: true });
+            sendResponse({ success: true, opened: true });
+          }
+          break;
+        }
+
         default:
           sendResponse({ success: false, error: `Action '${action}' không được hỗ trợ.` });
       }

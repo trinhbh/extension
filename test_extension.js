@@ -386,6 +386,11 @@ assert(backgroundJsRaw.includes("/api/khao-sat/assigned"), "Thiếu endpoint /ap
 assert(backgroundJsRaw.includes("/api/khao-sat/update-status"), "Thiếu endpoint /api/khao-sat/update-status trong background.js");
 assert(backgroundJsRaw.includes("khao_sat_bh"), "Thiếu kiểm tra bảng khao_sat_bh trong background.js");
 assert(backgroundJsRaw.includes("CSKH_AUTH_REQUIRED"), "Thiếu xử lý 401 CSKH_AUTH_REQUIRED trong background.js");
+assert(backgroundJsRaw.includes("OPEN_SEARCH_GENERAL") && backgroundJsRaw.includes("SearchGeneral"), "Thiếu action OPEN_SEARCH_GENERAL trong background.js");
+assert(backgroundJsRaw.includes("OPEN_CROSS_SELL") && backgroundJsRaw.includes("crosssellccos.vnpt.vn"), "Thiếu action OPEN_CROSS_SELL trong background.js");
+assert(contentJsRaw.includes("pan-ob-search-gen-btn") && contentJsRaw.includes("runPendingSearchGeneral") && contentJsRaw.includes("findSearchGeneralMaThanhToanInput"), "Thiếu nút Tra cứu tổng hợp và tự điền Mã thanh toán trong content.js");
+assert(contentJsRaw.includes("pan-ob-cross-sell-btn") && contentJsRaw.includes("runPendingCrossSell") && contentJsRaw.includes("findUpSellCrossSellButton"), "Thiếu nút Cross Sell và tự động bấm Up Sell - CrossSell trong content.js");
+assert(contentCssRaw.includes(".pan-ob-search-gen-btn") && contentCssRaw.includes(".pan-ob-cross-sell-btn"), "Thiếu CSS .pan-ob-search-gen-btn hoặc .pan-ob-cross-sell-btn trong content.css");
 
 assert(contentJsRaw.includes("isDsKhachHangKsPage"), "Thiếu hàm isDsKhachHangKsPage trong content.js");
 assert(contentJsRaw.includes("extractOneBssUsername"), "Thiếu hàm extractOneBssUsername trong content.js");
@@ -407,6 +412,8 @@ assert(contentJsRaw.includes("tram_vt") && contentJsRaw.includes("loaihinh_tb") 
 assert(contentCssRaw.includes(".pan-ob-meta") && contentCssRaw.includes(".pan-ob-meta-addr"), "Thiếu CSS .pan-ob-meta trong content.css");
 assert(contentJsRaw.includes("pan-ob-tram") && contentJsRaw.includes("pan-ob-loaihinh") && contentJsRaw.includes("pan-ob-tocdo") && contentJsRaw.includes("pan-ob-tendt"), "Thiếu 4 bộ lọc chi tiết Trạm VT, Loại hình, Tốc độ, Đối tượng trong content.js");
 assert(contentCssRaw.includes(".pan-ob-extra-filters"), "Thiếu CSS .pan-ob-extra-filters trong content.css");
+assert(contentJsRaw.includes("pan-ob-active-badge") && contentJsRaw.includes("scrollIntoView"), "Thiếu đánh dấu Đang chọn và tự động cuộn scrollIntoView trong content.js");
+assert(contentCssRaw.includes(".pan-ob-active-badge"), "Thiếu CSS .pan-ob-active-badge trong content.css");
 assert(contentJsRaw.includes("setupDragAndResize") && contentJsRaw.includes("pan_widget_rect"), "Thiếu logic kéo thả & co giãn form trong content.js");
 assert(contentJsRaw.includes("data-resize-dir") && contentJsRaw.includes("pan-ob-dup-"), "Thiếu resize đa hướng và tô màu nhóm trùng SO_DT trong content.js");
 assert(contentCssRaw.includes(".pan-resize-handle") && contentCssRaw.includes(".pan-ob-dup-0"), "Thiếu CSS .pan-resize-handle và .pan-ob-dup-0 trong content.css");
