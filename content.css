@@ -1072,6 +1072,59 @@
   text-overflow: ellipsis;
 }
 
+.pan-ob-edited-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid #d8b4fe;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pan-ob-edited-badge:hover {
+  background: #e9d5ff;
+}
+
+.pan-ob-edit-history-box {
+  margin: 4px 0 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #faf5ff;
+  border: 1px dashed #c084fc;
+  font-size: 11px;
+  color: #3b0764;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.pan-ob-edit-history-item {
+  border-bottom: 1px solid #e9d5ff;
+  padding-bottom: 4px;
+  line-height: 1.35;
+}
+.pan-ob-edit-history-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.pan-ob-edit-role {
+  background: #ede9fe;
+  color: #5b21b6;
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.pan-ob-edit-time {
+  color: #64748b;
+  font-size: 10px;
+}
+.pan-ob-edit-note-diff {
+  color: #475569;
+  font-size: 10.5px;
+}
+
 .pan-ob-card-top {
   display: flex;
   align-items: center;

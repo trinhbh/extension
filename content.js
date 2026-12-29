@@ -840,7 +840,9 @@
     const q = obFilterQuery.trim().toLowerCase();
     const filtered = assignedSurveys.filter((row) => {
       const rowStatus = String(row.trang_thai || "Chưa gọi");
-      if (obFilterStatus !== "ALL" && rowStatus !== obFilterStatus) {
+      if (obFilterStatus === "EDITED_BY_OTHER") {
+        if (!row.edited_by_other) return false;
+      } else if (obFilterStatus !== "ALL" && rowStatus !== obFilterStatus) {
         return false;
       }
       const rowTable = row.source_table === "khao_sat_bh" ? "khao_sat_bh" : "khao_sat";
@@ -978,6 +980,32 @@
         ? OB_STATUS_OPTIONS
         : [{ value: currentStatus, label: currentStatus }, ...OB_STATUS_OPTIONS];
 
+      const isEditedByOther = Boolean(row.edited_by_other);
+      const editHistory = Array.isArray(row.edit_history) ? row.edit_history : [];
+      const lastEditedBy = String(row.last_edited_by || "").trim();
+      const lastEditedAt = String(row.last_edited_at || "").trim();
+      const editSummaryTooltip = editHistory.length > 0
+        ? editHistory.slice().reverse().map((h) => {
+            const noteDiff = (h.old_note || "") !== (h.new_note || "")
+              ? ` | Ghi chú: "${h.old_note || ""}" → "${h.new_note || ""}"`
+              : "";
+            return `[${h.at || ""}] ${h.by_name || h.by || ""} (${h.role || ""}): ${h.old_status || ""} → ${h.new_status || ""}${noteDiff}`;
+          }).join("\n")
+        : `Đã sửa bởi ${lastEditedBy}${lastEditedAt ? " lúc " + lastEditedAt : ""}`;
+      const editHistoryHtml = editHistory.length > 0
+        ? `<div class="pan-ob-edit-history-box" style="display: none;">
+            ${editHistory.slice().reverse().map((h) => {
+              const noteDiff = (h.old_note || "") !== (h.new_note || "")
+                ? `<div class="pan-ob-edit-note-diff">📝 "${escapeHtmlSafe(h.old_note || "")}" → "${escapeHtmlSafe(h.new_note || "")}"</div>`
+                : "";
+              return `<div class="pan-ob-edit-history-item">
+                <div><strong>${escapeHtmlSafe(h.by_name || h.by || "")}</strong> <span class="pan-ob-edit-role">${escapeHtmlSafe(h.role || "")}</span> · <span class="pan-ob-edit-time">${escapeHtmlSafe(h.at || "")}</span></div>
+                <div>Trạng thái: <strong>${escapeHtmlSafe(h.old_status || "")}</strong> → <strong>${escapeHtmlSafe(h.new_status || "")}</strong></div>
+                ${noteDiff}
+              </div>`;
+            }).join("")}
+          </div>`
+        : "";
       const hasMeta = loaiHinhTb || tocDo || tramVt || tenDt || diaChiLd || showNguoiGoiTag;
 
       return `
@@ -992,9 +1020,11 @@
               ${validityInfo ? `<span class="pan-ob-ttl-badge ${validityInfo.cls}" title="${escapeHtmlSafe(validityInfo.title)}">${escapeHtmlSafe(validityInfo.label)}</span>` : ""}
               ${dupCount >= 2 ? `<span class="pan-ob-dup-badge pan-ob-dup-badge-${dupColorIdx}" title="Có ${dupCount} dòng cùng SĐT ${escapeHtmlSafe(row.so_dt || "")}">👥 x${dupCount}</span>` : ""}
               ${isChuyenMang ? `<span class="pan-ob-chuyenmang-badge" title="Chuyển mạng: ${escapeHtmlSafe(chuyenMangVal)}">🔀 Đối thủ</span>` : ""}
+              ${isEditedByOther ? `<button type="button" class="pan-ob-edited-badge" title="${escapeHtmlSafe(editSummaryTooltip)}">✏️ Sửa: ${escapeHtmlSafe(lastEditedBy || "khác")}</button>` : ""}
               <span class="pan-ob-source-badge ${sourceCls}">${sourceLabel}</span>
             </div>
           </div>
+          ${editHistoryHtml}
           ${hasMeta ? `
           <div class="pan-ob-meta">
             ${(loaiHinhTb || tocDo || tramVt || tenDt || showNguoiGoiTag) ? `
@@ -1147,6 +1177,16 @@
           updateSurveyRowStatus(activeSurveyRow, newStatus, false);
         });
       });
+
+      const editedBadgeBtn = cardEl.querySelector(".pan-ob-edited-badge");
+      const editHistBox = cardEl.querySelector(".pan-ob-edit-history-box");
+      editedBadgeBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (editHistBox) {
+          editHistBox.style.display = editHistBox.style.display === "none" ? "block" : "none";
+        }
+      });
+      editHistBox?.addEventListener("click", (e) => e.stopPropagation());
 
       const statusSel = cardEl.querySelector(".pan-ob-status-select");
       statusSel?.addEventListener("click", (e) => e.stopPropagation());
@@ -1451,6 +1491,7 @@
               <input type="date" class="pan-form-input" id="pan-ob-date" value="${escapeHtmlSafe(obFilterDate)}" title="Ngày giao">
               <select class="pan-form-select" id="pan-ob-status" title="Lọc theo trạng thái">
                 <option value="ALL" ${obFilterStatus === "ALL" ? "selected" : ""}>Tất cả trạng thái</option>
+                <option value="EDITED_BY_OTHER" ${obFilterStatus === "EDITED_BY_OTHER" ? "selected" : ""}>✏️ Đã sửa bởi người khác</option>
                 ${OB_STATUS_OPTIONS.map((st) => `<option value="${escapeHtmlSafe(st.value)}" ${obFilterStatus === st.value ? "selected" : ""}>${escapeHtmlSafe(st.label)}</option>`).join("")}
               </select>
               <button type="button" class="pan-btn-secondary" id="pan-ob-refresh" style="padding: 6px 10px; font-weight: 600;">🔄 Tải lại</button>
