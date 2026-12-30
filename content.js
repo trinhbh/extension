@@ -424,7 +424,9 @@
   let assignedSurveysLoading = false;
   let assignedSurveysError = "";
   let assignedSurveysLoadedOnce = false;
-  let obFilterDate = getTodayIsoDate();
+  let obFilterDate = "";
+  let obServerDate = "";
+  let obDateSyncedFromServer = false;
   let obFilterStatus = "ALL";
   let obFilterTable = "ALL";
   let obFilterTram = "ALL";
@@ -682,6 +684,19 @@
       assignedSurveysLoadedOnce = true;
 
       if (res && res.success) {
+        if (res.server_date) {
+          obServerDate = res.server_date;
+          if (!obDateSyncedFromServer || !obFilterDate) {
+            obFilterDate = res.server_date;
+            obDateSyncedFromServer = true;
+            const dateInputEl = document.getElementById("pan-ob-date");
+            if (dateInputEl) dateInputEl.value = obFilterDate;
+          }
+        } else if (!obFilterDate) {
+          obFilterDate = getTodayIsoDate();
+          const dateInputEl = document.getElementById("pan-ob-date");
+          if (dateInputEl) dateInputEl.value = obFilterDate;
+        }
         assignedSurveys = Array.isArray(res.data) ? res.data : [];
       } else {
         assignedSurveysError = res?.error || "Không thể tải danh sách phân công OB.";
@@ -1495,6 +1510,7 @@
                 ${OB_STATUS_OPTIONS.map((st) => `<option value="${escapeHtmlSafe(st.value)}" ${obFilterStatus === st.value ? "selected" : ""}>${escapeHtmlSafe(st.label)}</option>`).join("")}
               </select>
               <button type="button" class="pan-btn-secondary" id="pan-ob-refresh" style="padding: 6px 10px; font-weight: 600;">🔄 Tải lại</button>
+              <button type="button" class="pan-btn-secondary" id="pan-ob-export-excel" style="padding: 6px 10px; font-weight: 600; color: #047857; border-color: #6ee7b7; background: #ecfdf5;" title="Xuất file Excel theo định dạng giao_ob.py">📥 Xuất Excel</button>
             </div>
 
             <div class="pan-ob-search-row">
@@ -1714,7 +1730,8 @@
         });
 
         document.getElementById("pan-ob-date")?.addEventListener("change", (e) => {
-          obFilterDate = e.target.value || getTodayIsoDate();
+          obFilterDate = e.target.value || obServerDate || getTodayIsoDate();
+          obDateSyncedFromServer = true;
           fetchAssignedSurveys();
         });
 
@@ -1799,6 +1816,32 @@
             obCustomNguoiGoi = nguoiGoiInput.value;
           }
           fetchAssignedSurveys();
+        });
+
+        document.getElementById("pan-ob-export-excel")?.addEventListener("click", () => {
+          if (nguoiGoiInput) {
+            obCustomNguoiGoi = nguoiGoiInput.value;
+          }
+          const cuocKsId = obFilterTable === "khao_sat" ? "33" : (obFilterTable === "khao_sat_bh" ? "34" : "");
+          const trangThaiParam = obFilterStatus && obFilterStatus !== "ALL" ? obFilterStatus : "";
+          chrome.runtime.sendMessage(
+            {
+              action: "EXPORT_ASSIGNED_EXCEL",
+              payload: {
+                nguoi_goi: getEffectiveNguoiGoi(),
+                ngay_giao: obFilterDate || "",
+                cuoc_ks_id: cuocKsId,
+                trang_thai: trangThaiParam,
+              },
+            },
+            (res) => {
+              if (chrome.runtime.lastError) {
+                showToast(`Lỗi xuất Excel: ${chrome.runtime.lastError.message}`, "error");
+              } else if (res && res.success === false) {
+                showToast(`Lỗi xuất Excel: ${res.error || "Không xác định"}`, "error");
+              }
+            }
+          );
         });
 
         renderAssignedSurveysList();

@@ -242,6 +242,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           break;
         }
 
+        case "EXPORT_ASSIGNED_EXCEL": {
+          const { baseUrl } = await getCskhRequestConfig();
+          const params = new URLSearchParams();
+          if (payload?.nguoi_goi !== undefined && payload?.nguoi_goi !== null) {
+            params.set("nguoi_goi", String(payload.nguoi_goi).trim());
+          }
+          if (payload?.ngay_giao) {
+            params.set("ngay_giao", String(payload.ngay_giao).trim());
+          }
+          if (payload?.cuoc_ks_id) {
+            params.set("cuoc_ks_id", String(payload.cuoc_ks_id).trim());
+          }
+          if (payload?.trang_thai && payload.trang_thai !== "ALL") {
+            params.set("trang_thai", String(payload.trang_thai).trim());
+          }
+          const exportUrl = `${baseUrl}/api/khao-sat/export-assigned?${params.toString()}`;
+          await chrome.tabs.create({ url: exportUrl, active: true });
+          sendResponse({ success: true, url: exportUrl });
+          break;
+        }
+
         default:
           sendResponse({ success: false, error: `Action '${action}' không được hỗ trợ.` });
       }
@@ -728,7 +749,8 @@ async function handleFetchAssignedSurveys(payload) {
 
     const data = await response.json();
     const rows = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
-    return { success: true, data: rows };
+    const serverDate = typeof data?.server_date === "string" ? data.server_date.trim() : "";
+    return { success: true, data: rows, server_date: serverDate };
   } catch (err) {
     return {
       success: false,
