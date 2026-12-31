@@ -351,16 +351,21 @@
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  function formatLocalAsIsoZ(d) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}Z`;
+  }
+
   function getIsoStringOffset(minutesAhead = 0) {
     const d = new Date(Date.now() + minutesAhead * 60000);
-    return d.toISOString().replace(/\.\d{3}Z$/, "Z");
+    return formatLocalAsIsoZ(d);
   }
 
   function getNextDayMidnightIso() {
     const d = new Date();
-    d.setUTCDate(d.getUTCDate() + 1);
-    d.setUTCHours(0, 0, 0, 0);
-    return d.toISOString().replace(/\.\d{3}Z$/, "Z");
+    d.setDate(d.getDate() + 1);
+    d.setHours(0, 0, 0, 0);
+    return formatLocalAsIsoZ(d);
   }
 
   function toLocalDatetimeInputValue(date) {
@@ -373,7 +378,7 @@
     if (!val) return fallbackFn();
     const d = new Date(val);
     if (isNaN(d.getTime())) return fallbackFn();
-    return d.toISOString().replace(/\.\d{3}Z$/, "Z");
+    return formatLocalAsIsoZ(d);
   }
 
   // Danh sách các dòng Đơn vị nhận việc (cột phải)
@@ -447,6 +452,16 @@
       }
     } catch {}
   })();
+
+  try {
+    chrome.storage.onChanged?.addListener((changes, areaName) => {
+      if (areaName === "local" && changes.pan_ob_eyebeam_enabled) {
+        obEyebeamEnabled = Boolean(changes.pan_ob_eyebeam_enabled.newValue);
+        const cb = document.getElementById("pan-ob-eyebeam");
+        if (cb) cb.checked = obEyebeamEnabled;
+      }
+    });
+  } catch {}
 
   function fallbackCopySilent(text) {
     const val = String(text || "").trim();
@@ -1629,22 +1644,8 @@
                 </div>
 
                 <div class="pan-form-group">
-                  <label class="pan-form-label">Đơn vị giao việc <span class="pan-required">*</span></label>
-                  <select class="pan-form-select" id="pan-select-don-vi-giao"></select>
-                </div>
-
-                <div class="pan-row-2col">
-                  <div class="pan-form-group">
-                    <label class="pan-form-label">Chọn lãnh đạo phê duyệt <span class="pan-required">*</span></label>
-                    <select class="pan-form-select" id="pan-select-lanh-dao-duyet"></select>
-                  </div>
-                  <div class="pan-form-group">
-                    <label class="pan-form-label">Thời gian dự kiến (Giờ)</label>
-                    <div class="pan-input-unit-wrap">
-                      <input type="number" min="1" step="0.5" class="pan-form-input" id="pan-input-hours" value="1">
-                      <span class="pan-input-unit-suffix">Giờ</span>
-                    </div>
-                  </div>
+                  <label class="pan-form-label">Nội dung khách hàng đánh giá không hài lòng <span class="pan-required">*</span></label>
+                  <select class="pan-form-select" id="pan-select-danh-gia-khl"></select>
                 </div>
 
                 <div class="pan-form-group">
@@ -1666,9 +1667,23 @@
                   <input type="text" class="pan-form-input" id="pan-input-acc" placeholder="Tài khoản liên quan" value="${currentSelectedSub?.MA_TB || ""}">
                 </div>
 
-                <div class="pan-form-group" style="margin-bottom: 0;">
-                  <label class="pan-form-label">Nội dung khách hàng đánh giá không hài lòng</label>
-                  <select class="pan-form-select" id="pan-select-danh-gia-khl"></select>
+                <div class="pan-form-group">
+                  <label class="pan-form-label">Đơn vị giao việc <span class="pan-required">*</span></label>
+                  <select class="pan-form-select" id="pan-select-don-vi-giao"></select>
+                </div>
+
+                <div class="pan-row-2col" style="margin-bottom: 0;">
+                  <div class="pan-form-group" style="margin-bottom: 0;">
+                    <label class="pan-form-label">Chọn lãnh đạo phê duyệt <span class="pan-required">*</span></label>
+                    <select class="pan-form-select" id="pan-select-lanh-dao-duyet"></select>
+                  </div>
+                  <div class="pan-form-group" style="margin-bottom: 0;">
+                    <label class="pan-form-label">Thời gian dự kiến (Giờ)</label>
+                    <div class="pan-input-unit-wrap">
+                      <input type="number" min="1" step="0.5" class="pan-form-input" id="pan-input-hours" value="1">
+                      <span class="pan-input-unit-suffix">Giờ</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2234,9 +2249,20 @@
     return null;
   }
 
+  function refreshPanFormTimes() {
+    const now = new Date();
+    const startInput = document.getElementById("pan-input-start-time");
+    const endInput = document.getElementById("pan-input-end-time");
+    if (startInput) startInput.value = toLocalDatetimeInputValue(now);
+    if (endInput) endInput.value = toLocalDatetimeInputValue(new Date(now.getTime() + 4 * 3600000));
+  }
+
+  let lastAutoCalledPanKey = "";
+
   function selectSubscriber(sub) {
     if (!sub) return;
     currentSelectedSub = sub;
+    refreshPanFormTimes();
 
     // Cập nhật giá trị vào form nếu đang mở
     const accInput = document.getElementById("pan-input-acc");
@@ -2250,6 +2276,14 @@
     if (nameInput) nameInput.value = sub.TEN_TB || "";
     if (addressInput) addressInput.value = sub.DIACHI_LD || "";
     if (select && sub.MA_TB) select.value = sub.MA_TB;
+
+    // Tự động kích hoạt cuộc gọi EyeBeam đến số liên hệ khi chọn/mở thuê bao (chống gọi lặp cùng 1 thuê bao)
+    const cleanPhone = String(sub.DIENTHOAI_KH || "").replace(/[^\d+]/g, "");
+    const callKey = `${sub.MA_TB || ""}::${cleanPhone}`;
+    if (cleanPhone && callKey !== lastAutoCalledPanKey) {
+      lastAutoCalledPanKey = callKey;
+      triggerEyeBeamCall(cleanPhone);
+    }
 
     // Tự động nhận diện gợi ý đơn vị tương ứng địa bàn nếu có
     const matchedDonViId = findMatchingDonViId(sub);
@@ -2376,6 +2410,7 @@
 
   // 6. Xử lý khi người dùng bấm "Gửi PAN"
   async function handleTriggerSend() {
+    refreshPanFormTimes();
     const startTimeVal = document.getElementById("pan-input-start-time")?.value;
     const endTimeVal = document.getElementById("pan-input-end-time")?.value;
     const quyTrinhId = parseInt(document.getElementById("pan-select-quy-trinh")?.value, 10) || 884;
@@ -2392,6 +2427,12 @@
 
     if (!startTimeVal || !endTimeVal) {
       showToast("Vui lòng nhập đầy đủ Thời điểm tạo việc và Thời điểm kết thúc việc!", "warning");
+      return;
+    }
+
+    if (!danhGiaKhl) {
+      showToast("Vui lòng chọn Nội dung khách hàng đánh giá không hài lòng (*)!", "warning");
+      document.getElementById("pan-select-danh-gia-khl")?.focus();
       return;
     }
 

@@ -298,16 +298,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // 4.1 Cấu hình URL Web CSKH Outbound
+  // 4.1 Cấu hình URL Web CSKH Outbound & Tự động gọi EyeBeam
+  const chkAutoCallEyebeam = document.getElementById("chk-auto-call-eyebeam");
+
   async function loadCskhUrlUi() {
     try {
-      const storage = await chrome.storage.local.get(["pan_cskh_url"]);
+      const storage = await chrome.storage.local.get(["pan_cskh_url", "pan_ob_eyebeam_enabled"]);
       if (inputManualCskhUrl) {
         inputManualCskhUrl.value = storage.pan_cskh_url || "http://localhost:8000";
+      }
+      if (chkAutoCallEyebeam) {
+        chkAutoCallEyebeam.checked = typeof storage.pan_ob_eyebeam_enabled === "boolean" ? storage.pan_ob_eyebeam_enabled : true;
       }
     } catch {}
   }
   loadCskhUrlUi();
+
+  chkAutoCallEyebeam?.addEventListener("change", async (e) => {
+    const enabled = Boolean(e.target.checked);
+    try {
+      await chrome.storage.local.set({ pan_ob_eyebeam_enabled: enabled });
+      showAlert(enabled ? "Đã bật tự động gọi EyeBeam." : "Đã tắt tự động gọi EyeBeam (chỉ copy SĐT).", "success");
+    } catch (err) {
+      showAlert(`Lỗi: ${err.message}`, "error");
+    }
+  });
 
   btnSaveCskhUrl?.addEventListener("click", async () => {
     const cskhUrl = (inputManualCskhUrl?.value || "").trim().replace(/\/+$/, "");
